@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="EXIF Stripper — inspect and losslessly remove GPS, camera, and hidden photo metadata locally in your browser. Zero uploads, batch ZIP export.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="EXIF Stripper">
+  <meta property="og:description" content="Inspect and losslessly remove GPS, camera, and hidden photo metadata locally in your browser. Zero uploads, batch ZIP download.">
+  <title>EXIF Stripper</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./exif-engine.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-row">
+        <h1 id="appTitle" class="app-title" dir="auto">EXIF Stripper</h1>
+        <span class="version-group" dir="ltr"><span id="version">v001 · Beta</span> <span class="author-by">by TaiOne</span></span>
+      </div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <div class="workbench">
+      <section class="left-pane" aria-label="Photo queue and actions">
+        <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-describedby="dropHint">
+          <svg class="icon icon-upload" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+            <path d="M3 15l5-5 4 4 3-3 6 6"></path>
+            <circle cx="15.5" cy="9.5" r="1.5"></circle>
+          </svg>
+          <div class="drop-copy">
+            <strong id="dropTitle" data-text="dropTitle">Drop photos here or browse</strong>
+            <span id="dropHint" class="drop-hint" data-text="dropHint">JPEG, PNG, WebP · Lossless · Paste supported</span>
+          </div>
+          <button id="browseBtn" type="button" class="btn-subtle" data-text="browse">Choose photos</button>
+          <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple hidden>
+        </div>
+
+        <div class="summary-bar">
+          <div class="summary-copy">
+            <span id="summaryText" class="summary-text"></span>
+            <span id="summaryBadge" class="badge badge-gps" hidden></span>
+          </div>
+          <span class="privacy-note" data-text="privacyLocal">100% local · Nothing is uploaded</span>
+        </div>
+
+        <div class="action-row">
+          <button id="primaryBtn" type="button" class="btn-primary">Remove metadata</button>
+          <button id="clearBtn" type="button" class="btn-neutral" data-text="clearQueue">Clear list</button>
+        </div>
+
+        <div class="queue-header">
+          <span class="section-label" data-text="queueTitle">Photos</span>
+          <button id="sampleBtn" type="button" class="btn-link" data-text="addSample">Load sample</button>
+        </div>
+        <ul id="queueList" class="queue-list" aria-live="polite"></ul>
+      </section>
+
+      <section id="inspectorPane" class="inspector-pane" aria-live="polite">
+        <div id="emptyState" class="empty-state" hidden>
+          <p data-text="summaryEmpty">No photos loaded</p>
+          <button id="emptySampleBtn" type="button" class="btn-subtle" data-text="addSample">Load sample</button>
+        </div>
+        <div id="detailCard" class="detail-card" hidden>
+          <div class="detail-hero">
+            <div class="preview-frame">
+              <img id="previewImg" alt="">
+            </div>
+            <div class="detail-meta">
+              <div class="detail-title-row">
+                <h2 id="detailName" class="detail-name" dir="auto"></h2>
+                <span id="detailSampleBadge" class="badge badge-sample" data-text="sampleBadge" hidden>Sample</span>
+                <span id="detailStatusBadge" class="badge"></span>
+              </div>
+              <p id="detailSpecs" class="detail-specs mono" dir="ltr"></p>
+              <p id="detailDelta" class="detail-delta mono" hidden></p>
+              <div class="detail-actions">
+                <button id="singleStripBtn" type="button" class="btn-subtle" data-text="stripOne" hidden>Remove metadata</button>
+                <button id="singleDownloadBtn" type="button" class="btn-subtle" data-text="downloadOne" hidden>Download</button>
+                <button id="singleRemoveBtn" type="button" class="btn-quiet" data-text="removeItem">Remove</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="detailWarning" class="notice notice-warn" hidden></div>
+          <div id="detailVerified" class="notice notice-ok" hidden></div>
+          <div id="detailError" class="notice notice-error" hidden></div>
+          <div id="tagsContainer" class="tags-container"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-top-tools">
+      <button id="shareBtn" type="button" class="btn-subtle" data-text="shareTool">Share this tool</button>
+      <label class="lang-wrap">
+        <span class="sr-only" data-text="language">Language</span>
+        <select id="language" aria-label="Language"></select>
+      </label>
+    </div>
+
+    <section class="dialog-section">
+      <h3 data-text="prefTitle">Preferences</h3>
+      <label class="pref-row">
+        <input id="keepIcc" type="checkbox">
+        <span data-text="keepIcc">Keep ICC color profile</span>
+      </label>
+      <label class="pref-row pref-select">
+        <span data-text="suffixLabel">Filename</span>
+        <select id="suffixSelect">
+          <option value="clean" data-text="suffixClean">Add -clean suffix</option>
+          <option value="keep" data-text="suffixKeep">Keep original name</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="dialog-section">
+      <h3 data-text="guideTitle">Privacy &amp; limits</h3>
+      <p data-rich="guideLocal"></p>
+      <p data-rich="guideGps"></p>
+      <p data-rich="guideFormats"></p>
+      <p data-rich="guideOrient"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="exif-stripper.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-rich="installApple"></p>
+    <h3>Android</h3>
+    <p data-rich="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=exif-stripper&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" data-text="undo" hidden>Undo</button>
+  </div>
+</body>
+</html>
