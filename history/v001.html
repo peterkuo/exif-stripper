@@ -1,0 +1,4471 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="EXIF Stripper — inspect and losslessly remove GPS, camera, and hidden photo metadata locally in your browser. Zero uploads, batch ZIP export.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="EXIF Stripper">
+  <meta property="og:description" content="Inspect and losslessly remove GPS, camera, and hidden photo metadata locally in your browser. Zero uploads, batch ZIP download.">
+  <title>EXIF Stripper</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-alt: #efede4;
+  --ink: #253028;
+  --ink-soft: #59655c;
+  --accent: #345747;
+  --accent-hover: #294538;
+  --accent-ink: #ffffff;
+  --warn: #9b3d35;
+  --warn-bg: #f9ebe9;
+  --warn-line: #e4c4c0;
+  --amber: #825614;
+  --amber-bg: #faf2e2;
+  --amber-line: #e4d1ab;
+  --ok: #265941;
+  --ok-bg: #e8f2ec;
+  --ok-line: #c2dacb;
+  --line: #dcdad0;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --tap-min: 44px;
+  --top-gap: 24px;
+  font: 100%/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(18px, 3svh, 36px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 14px; }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right))
+           max(20px, env(safe-area-inset-bottom))
+           max(14px, env(safe-area-inset-left));
+  display: flex;
+  justify-content: center;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell {
+  width: min(100%, 70rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+}
+.brand-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.app-title {
+  margin: 0;
+  font-size: clamp(1.18rem, 2.5vw, 1.4rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.version-group {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  user-select: text;
+}
+.author-by { opacity: 0.88; }
+
+button, select, input[type="checkbox"], #offline {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+button, #offline {
+  min-height: var(--tap-min);
+  min-width: var(--tap-min);
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 8px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  transition: background-color 0.14s ease, opacity 0.14s ease;
+}
+button:disabled { opacity: 0.48; cursor: not-allowed; }
+button:active:not(:disabled), #offline:active { filter: brightness(0.92); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#help {
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-weight: 700;
+  padding: 0;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  flex-shrink: 0;
+}
+#help:hover { background: var(--line); }
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  padding-inline: 18px;
+}
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+.btn-neutral {
+  background: var(--surface-alt);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+.btn-neutral:hover:not(:disabled) { background: var(--line); }
+
+.btn-subtle {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-weight: 500;
+  padding: 6px 12px;
+}
+.btn-subtle:hover:not(:disabled) { background: var(--surface-alt); }
+
+.btn-quiet {
+  background: transparent;
+  color: var(--ink-soft);
+  padding: 6px 10px;
+}
+.btn-quiet:hover:not(:disabled) { color: var(--warn); background: var(--warn-bg); }
+
+.btn-link {
+  background: transparent;
+  color: var(--accent);
+  padding: 6px 8px;
+  min-width: auto;
+  min-height: var(--tap-min);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.btn-link:hover { text-decoration: underline; }
+
+/* Two-pane desktop workbench */
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.left-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Drop zone */
+.drop-zone {
+  background: var(--surface);
+  border: 1.5px dashed #b9b8aa;
+  border-radius: var(--radius);
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--accent);
+  background: #f0f4f1;
+}
+.icon {
+  width: 28px;
+  height: 28px;
+  stroke: var(--accent);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex-shrink: 0;
+}
+.drop-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.drop-copy strong { font-size: 0.98rem; line-height: 1.3; }
+.drop-hint { font-size: 0.82rem; color: var(--ink-soft); }
+#browseBtn { margin-top: 2px; }
+
+/* Summary strip */
+.summary-bar {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.summary-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.summary-text {
+  font-size: 0.92rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.privacy-note {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+/* Primary action row */
+.action-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.badge-gps { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-line); }
+.badge-dirty { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-line); }
+.badge-clean { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-line); }
+.badge-sample { background: var(--surface-alt); color: var(--ink-soft); border: 1px solid var(--line); }
+.badge-unsupported { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-line); }
+.badge[hidden] { display: none; }
+
+/* Queue list */
+.queue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 2px;
+}
+.section-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 46dvh;
+  overflow-y: auto;
+}
+.queue-item {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  text-align: start;
+  cursor: pointer;
+}
+.queue-item:hover { background: var(--surface-alt); }
+.queue-item[aria-current="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.queue-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 7px;
+  object-fit: cover;
+  background: var(--surface-alt);
+  display: block;
+}
+.queue-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.queue-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-sub {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Right inspector pane */
+.inspector-pane {
+  min-width: 0;
+}
+.empty-state {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--ink-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.empty-state[hidden] { display: none; }
+
+.detail-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.detail-card[hidden] { display: none; }
+
+.detail-hero {
+  display: grid;
+  grid-template-columns: minmax(112px, 148px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.preview-frame {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+}
+.preview-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.detail-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.detail-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.detail-name {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.detail-specs {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+}
+.detail-delta {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ok);
+}
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.detail-actions button[hidden] { display: none; }
+
+/* Notices */
+.notice {
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.notice[hidden] { display: none; }
+.notice-warn {
+  background: var(--amber-bg);
+  color: var(--amber);
+  border: 1px solid var(--amber-line);
+}
+.notice-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+  border: 1px solid var(--ok-line);
+  font-weight: 600;
+}
+.notice-error {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid var(--warn-line);
+}
+
+/* Metadata groups */
+.tags-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tag-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.tag-group.is-gps {
+  border-color: var(--warn-line);
+}
+.tag-group-title {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tag-group.is-gps .tag-group-title {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-bottom-color: var(--warn-line);
+}
+.tag-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.tag-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.tag-table tr + tr td,
+.tag-table tr + tr th {
+  border-top: 1px solid var(--surface-alt);
+}
+.tag-table th {
+  width: 38%;
+  max-width: 13rem;
+  padding: 7px 12px;
+  text-align: start;
+  font-weight: 600;
+  color: var(--ink-soft);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.tag-table td {
+  padding: 7px 12px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+}
+.clean-placeholder {
+  padding: 16px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* Dialog / Help */
+dialog {
+  color: var(--ink);
+  width: min(94vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: #1e262152; }
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dialog-head h2 { margin: 0; font-size: 1.2rem; }
+#close {
+  background: var(--surface-alt);
+  border-radius: 999px;
+  font-size: 1.3rem;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.dialog-top-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.dialog-top-tools #shareBtn { flex: 1 1 auto; }
+.lang-wrap { display: inline-flex; }
+#language {
+  min-width: max(7.4rem, 112px);
+  min-height: var(--tap-min);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+.dialog-section {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.dialog-section h3 { margin: 0 0 8px; font-size: 0.96rem; }
+.dialog-section p { margin: 0 0 8px; font-size: 0.9rem; line-height: 1.55; }
+.pref-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap-min);
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.pref-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.pref-select {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#suffixSelect {
+  min-height: var(--tap-min);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  font-size: 0.9rem;
+}
+
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+#offline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  margin-top: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#offline small { color: var(--ink-soft); }
+dialog h3 { margin-bottom: 0.25rem; font-size: 0.95rem; }
+dialog p { margin-top: 0.25rem; font-size: 0.9rem; }
+
+/* History accordion */
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; font-size: 0.9rem; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-soft); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center;
+  font: inherit; color: inherit; background: var(--surface-alt);
+  border: 1px solid var(--line); text-decoration: none;
+  padding: 8px 12px; border-radius: var(--radius-sm);
+  min-width: 48px; min-height: 44px; text-align: center;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; }
+#versions [hidden] { display: none; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.25rem;
+  padding-top: 0.9rem;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.footer-links a {
+  min-height: var(--tap-min);
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  text-decoration: none;
+}
+.footer-links a:hover { text-decoration: underline; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
+
+/* Top-layer Toast (R098) with Undo (R099) */
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 26rem);
+  box-shadow: 0 8px 24px #00000033;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+#toast:popover-open, #toast.show { opacity: 1; pointer-events: auto; }
+#toast:not(:popover-open):not(.show) { display: none; }
+.toast-undo {
+  min-height: 36px;
+  min-width: auto;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+.toast-undo[hidden] { display: none; }
+
+/* Responsive mobile & tablet */
+@media (max-width: 820px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .drop-zone {
+    flex-direction: row;
+    text-align: start;
+    padding: 12px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .icon-upload { width: 24px; height: 24px; }
+  .drop-copy { flex: 1 1 10rem; }
+  #browseBtn { width: auto; margin-top: 0; }
+  .queue-list {
+    max-height: none;
+    overflow: visible;
+  }
+  .detail-hero {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .tag-table th { width: 42%; }
+}
+
+@media (max-width: 480px) {
+  body {
+    padding-inline: max(12px, env(safe-area-inset-left));
+  }
+  .drop-zone {
+    padding: 10px 12px;
+  }
+  #browseBtn {
+    width: 100%;
+  }
+  .detail-card {
+    padding: 14px;
+  }
+  .detail-hero {
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .action-row {
+    grid-template-columns: 1fr auto;
+  }
+  .toast-undo {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-row">
+        <h1 id="appTitle" class="app-title" dir="auto">EXIF Stripper</h1>
+        <span class="version-group" dir="ltr"><span id="version">v001 · Beta</span> <span class="author-by">by TaiOne</span></span>
+      </div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <div class="workbench">
+      <section class="left-pane" aria-label="Photo queue and actions">
+        <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-describedby="dropHint">
+          <svg class="icon icon-upload" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+            <path d="M3 15l5-5 4 4 3-3 6 6"></path>
+            <circle cx="15.5" cy="9.5" r="1.5"></circle>
+          </svg>
+          <div class="drop-copy">
+            <strong id="dropTitle" data-text="dropTitle">Drop photos here or browse</strong>
+            <span id="dropHint" class="drop-hint" data-text="dropHint">JPEG, PNG, WebP · Lossless · Paste supported</span>
+          </div>
+          <button id="browseBtn" type="button" class="btn-subtle" data-text="browse">Choose photos</button>
+          <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple hidden>
+        </div>
+
+        <div class="summary-bar">
+          <div class="summary-copy">
+            <span id="summaryText" class="summary-text"></span>
+            <span id="summaryBadge" class="badge badge-gps" hidden></span>
+          </div>
+          <span class="privacy-note" data-text="privacyLocal">100% local · Nothing is uploaded</span>
+        </div>
+
+        <div class="action-row">
+          <button id="primaryBtn" type="button" class="btn-primary">Remove metadata</button>
+          <button id="clearBtn" type="button" class="btn-neutral" data-text="clearQueue">Clear list</button>
+        </div>
+
+        <div class="queue-header">
+          <span class="section-label" data-text="queueTitle">Photos</span>
+          <button id="sampleBtn" type="button" class="btn-link" data-text="addSample">Load sample</button>
+        </div>
+        <ul id="queueList" class="queue-list" aria-live="polite"></ul>
+      </section>
+
+      <section id="inspectorPane" class="inspector-pane" aria-live="polite">
+        <div id="emptyState" class="empty-state" hidden>
+          <p data-text="summaryEmpty">No photos loaded</p>
+          <button id="emptySampleBtn" type="button" class="btn-subtle" data-text="addSample">Load sample</button>
+        </div>
+        <div id="detailCard" class="detail-card" hidden>
+          <div class="detail-hero">
+            <div class="preview-frame">
+              <img id="previewImg" alt="">
+            </div>
+            <div class="detail-meta">
+              <div class="detail-title-row">
+                <h2 id="detailName" class="detail-name" dir="auto"></h2>
+                <span id="detailSampleBadge" class="badge badge-sample" data-text="sampleBadge" hidden>Sample</span>
+                <span id="detailStatusBadge" class="badge"></span>
+              </div>
+              <p id="detailSpecs" class="detail-specs mono" dir="ltr"></p>
+              <p id="detailDelta" class="detail-delta mono" hidden></p>
+              <div class="detail-actions">
+                <button id="singleStripBtn" type="button" class="btn-subtle" data-text="stripOne" hidden>Remove metadata</button>
+                <button id="singleDownloadBtn" type="button" class="btn-subtle" data-text="downloadOne" hidden>Download</button>
+                <button id="singleRemoveBtn" type="button" class="btn-quiet" data-text="removeItem">Remove</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="detailWarning" class="notice notice-warn" hidden></div>
+          <div id="detailVerified" class="notice notice-ok" hidden></div>
+          <div id="detailError" class="notice notice-error" hidden></div>
+          <div id="tagsContainer" class="tags-container"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-top-tools">
+      <button id="shareBtn" type="button" class="btn-subtle" data-text="shareTool">Share this tool</button>
+      <label class="lang-wrap">
+        <span class="sr-only" data-text="language">Language</span>
+        <select id="language" aria-label="Language"></select>
+      </label>
+    </div>
+
+    <section class="dialog-section">
+      <h3 data-text="prefTitle">Preferences</h3>
+      <label class="pref-row">
+        <input id="keepIcc" type="checkbox">
+        <span data-text="keepIcc">Keep ICC color profile</span>
+      </label>
+      <label class="pref-row pref-select">
+        <span data-text="suffixLabel">Filename</span>
+        <select id="suffixSelect">
+          <option value="clean" data-text="suffixClean">Add -clean suffix</option>
+          <option value="keep" data-text="suffixKeep">Keep original name</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="dialog-section">
+      <h3 data-text="guideTitle">Privacy &amp; limits</h3>
+      <p data-rich="guideLocal"></p>
+      <p data-rich="guideGps"></p>
+      <p data-rich="guideFormats"></p>
+      <p data-rich="guideOrient"></p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=exif-stripper&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" data-text="undo" hidden>Undo</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appName": "EXIF Stripper",
+    "beta": "Beta",
+    "dropTitle": "Drop photos here or browse",
+    "dropHint": "JPEG, PNG, WebP · Lossless · Paste supported",
+    "browse": "Choose photos",
+    "addSample": "Load sample",
+    "stripAll": "Remove metadata",
+    "stripOne": "Remove metadata",
+    "downloadClean": "Download clean photo",
+    "downloadZip": "Download all (ZIP)",
+    "downloadOne": "Download",
+    "clearQueue": "Clear list",
+    "removeItem": "Remove",
+    "undo": "Undo",
+    "clearedToast": "List cleared",
+    "sampleBadge": "Sample",
+    "statusDirty": "Metadata found",
+    "statusGps": "GPS found",
+    "statusClean": "Clean",
+    "statusUnsupported": "Unsupported",
+    "summaryEmpty": "No photos loaded",
+    "summaryReady": "{n} photo(s) · {t} tag(s)",
+    "summaryGps": "GPS detected",
+    "summaryClean": "{n} photo(s) · All clean",
+    "privacyLocal": "100% local · Nothing is uploaded",
+    "catGps": "Location / GPS",
+    "catCamera": "Camera & Lens",
+    "catDate": "Dates & Ownership",
+    "catOther": "Hidden Blocks & Other",
+    "noTags": "No metadata tags found. Zero privacy info detected.",
+    "verifiedClean": "Verified clean · 0 metadata tags remain",
+    "savedBytes": "{before} → {after} ({delta} removed)",
+    "orientationWarn": "Orientation tag ({o}) detected. Removing it may rotate the photo in some viewers.",
+    "unsupportedHint": "Lossless stripping supports JPEG, PNG, and WebP. Convert HEIC/RAW to JPEG first.",
+    "strippedToast": "Removed metadata from {n} photo(s)",
+    "zipToast": "ZIP ready ({n} photos)",
+    "downloadedToast": "Download started",
+    "sampleLoaded": "Sample photo loaded",
+    "addedToast": "Added {n} photo(s)",
+    "unsupportedToast": "Skipped {n} unsupported file(s)",
+    "errorToast": "Could not read file",
+    "prefTitle": "Preferences",
+    "keepIcc": "Keep ICC color profile",
+    "suffixLabel": "Filename",
+    "suffixClean": "Add -clean suffix",
+    "suffixKeep": "Keep original name",
+    "shareTool": "Share this tool",
+    "shareCopied": "Tool link copied",
+    "shareText": "EXIF Stripper — inspect and losslessly remove GPS, camera, and hidden photo metadata directly in your browser. Nothing is uploaded.",
+    "guideTitle": "Privacy & limits",
+    "guideLocal": "All inspection and stripping run **locally in your browser** using binary parsing. Photos are **never uploaded** and **never re-encoded**.",
+    "guideGps": "**GPS coordinates** are shown as plain selectable text only. No map requests leave your device.",
+    "guideFormats": "Supports **JPEG**, **PNG** (including AI prompt text chunks and eXIf), and **WebP** losslessly. Animated PNG/WebP frames are preserved. Trailing data hidden after image end markers is removed.",
+    "guideOrient": "If a photo uses an **EXIF Orientation tag (2–8)**, removing it deletes the rotation hint. Check rotated photos before sharing.",
+    "moreApps": "More apps by TaiOne ↗",
+    "moreAppsAria": "More apps by TaiOne (opens in a new tab)",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap **Share** → **Add to Home Screen** → **Add**.",
+    "installAndroid": "In Chrome, open the **⋮** menu and choose **Install** or **Add to Home screen**.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "queueTitle": "Photos",
+    "runtimeError": "Unexpected error occurred. Reload to continue."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appName": "照片隱私抹除器",
+    "beta": "Beta",
+    "dropTitle": "拖曳照片到此，或點擊選擇",
+    "dropHint": "支援 JPEG、PNG、WebP · 無損處理 · 可貼上圖片",
+    "browse": "選擇照片",
+    "addSample": "載入範例",
+    "stripAll": "清除所有隱私資訊",
+    "stripOne": "清除隱私資訊",
+    "downloadClean": "下載乾淨照片",
+    "downloadZip": "打包下載全部 (ZIP)",
+    "downloadOne": "下載",
+    "clearQueue": "清空清單",
+    "removeItem": "移除",
+    "undo": "復原",
+    "clearedToast": "已清空清單",
+    "sampleBadge": "範例",
+    "statusDirty": "含中繼資料",
+    "statusGps": "含 GPS 定位",
+    "statusClean": "已清除",
+    "statusUnsupported": "不支援格式",
+    "summaryEmpty": "尚未加入照片",
+    "summaryReady": "{n} 張照片 · 偵測到 {t} 項資訊",
+    "summaryGps": "含 GPS 定位",
+    "summaryClean": "{n} 張照片 · 已全數清除",
+    "privacyLocal": "100% 本機處理・絕不上傳照片",
+    "catGps": "GPS 定位資訊",
+    "catCamera": "相機與鏡頭",
+    "catDate": "拍攝時間與作者",
+    "catOther": "隱藏區塊與其他",
+    "noTags": "未偵測到中繼資料，不含隱私標籤。",
+    "verifiedClean": "已二次驗證：剩餘 0 項中繼資料",
+    "savedBytes": "{before} → {after}（移除 {delta}）",
+    "orientationWarn": "偵測到方向標籤（{o}）。抹除後部分檢視器可能不會自動轉正，分享前請先確認角度。",
+    "unsupportedHint": "無損清除支援 JPEG、PNG 與 WebP。HEIC 或 RAW 請先轉為 JPEG。",
+    "strippedToast": "已完成 {n} 張照片無損去隱私",
+    "zipToast": "已打包 {n} 張照片 (ZIP)",
+    "downloadedToast": "已開始下載",
+    "sampleLoaded": "已載入內建範例照片",
+    "addedToast": "已加入 {n} 張照片",
+    "unsupportedToast": "已略過 {n} 個不支援檔案",
+    "errorToast": "無法讀取檔案",
+    "prefTitle": "偏好設定",
+    "keepIcc": "保留 ICC 色彩描述檔",
+    "suffixLabel": "下載檔名",
+    "suffixClean": "加上 -clean 後綴",
+    "suffixKeep": "保留原始檔名",
+    "shareTool": "分享這個工具",
+    "shareCopied": "已複製工具連結與簡介",
+    "shareText": "照片隱私抹除器 — 100% 瀏覽器本機檢視並無損清除 GPS 定位、相機型號與隱藏中繼資料，支援批量 ZIP 下載，零上傳。",
+    "guideTitle": "隱私與格式說明",
+    "guideLocal": "所有讀取與清除皆在**瀏覽器本機**直接解析二進位資料完成，照片**不會上傳**，也不會重新壓縮畫質。",
+    "guideGps": "**GPS 座標**僅以純文字顯示，方便自行選取複製，不會向外部地圖服務發送請求。",
+    "guideFormats": "無損支援 **JPEG**、**PNG**（含 AI 繪圖提示詞與 eXIf 區塊）及 **WebP**，並保留動態影格與移除結尾隱藏附檔。",
+    "guideOrient": "若原圖含 **EXIF 方向標籤（2–8）**，清除後部分軟體可能顯示為橫向或倒置，建議先檢視確認。",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "moreAppsAria": "查看 TaiOne 的其他應用程式（另開分頁）",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點**「分享」**→**「加入主畫面」**→**「加入」**。",
+    "installAndroid": "在 Chrome 點**「⋮」**，選擇**「安裝」**或**「加到主畫面」**。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "queueTitle": "照片清單",
+    "runtimeError": "發生未預期的錯誤，請重新載入頁面。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appName": "照片隐私清除器",
+    "beta": "Beta",
+    "dropTitle": "拖放照片到这里，或点击选择",
+    "dropHint": "支持 JPEG、PNG、WebP · 无损处理 · 可粘贴图片",
+    "browse": "选择照片",
+    "addSample": "加载示例",
+    "stripAll": "清除所有隐私信息",
+    "stripOne": "清除隐私信息",
+    "downloadClean": "下载干净照片",
+    "downloadZip": "打包下载全部 (ZIP)",
+    "downloadOne": "下载",
+    "clearQueue": "清空列表",
+    "removeItem": "移除",
+    "undo": "撤销",
+    "clearedToast": "已清空列表",
+    "sampleBadge": "示例",
+    "statusDirty": "含元数据",
+    "statusGps": "含 GPS",
+    "statusClean": "已清除",
+    "statusUnsupported": "不支持",
+    "summaryEmpty": "尚未添加照片",
+    "summaryReady": "{n} 张照片 · 检测到 {t} 项信息",
+    "summaryGps": "含 GPS 定位",
+    "summaryClean": "{n} 张照片 · 已全部清除",
+    "privacyLocal": "100% 本地处理・绝不上传照片",
+    "catGps": "GPS 定位信息",
+    "catCamera": "相机与镜头",
+    "catDate": "拍摄时间与作者",
+    "catOther": "隐藏区块与其他",
+    "noTags": "未检测到元数据，不含隐私标签。",
+    "verifiedClean": "已二次验证：剩余 0 项元数据",
+    "savedBytes": "{before} → {after}（移除 {delta}）",
+    "orientationWarn": "检测到方向标签（{o}）。清除后部分查看器可能不会自动旋转，分享前请确认。",
+    "unsupportedHint": "无损清除支持 JPEG、PNG 与 WebP。HEIC 或 RAW 请先转为 JPEG。",
+    "strippedToast": "已完成 {n} 张照片无损去隐私",
+    "zipToast": "已打包 {n} 张照片 (ZIP)",
+    "downloadedToast": "已开始下载",
+    "sampleLoaded": "已加载内置示例照片",
+    "addedToast": "已添加 {n} 张照片",
+    "unsupportedToast": "已跳过 {n} 个不支持文件",
+    "errorToast": "无法读取文件",
+    "prefTitle": "偏好设置",
+    "keepIcc": "保留 ICC 色彩配置文件",
+    "suffixLabel": "下载文件名",
+    "suffixClean": "添加 -clean 后缀",
+    "suffixKeep": "保留原始文件名",
+    "shareTool": "分享此工具",
+    "shareCopied": "已复制工具链接与简介",
+    "shareText": "照片隐私清除器 — 浏览器本地无损清除 GPS 定位、相机型号与隐藏元数据，绝不上传。",
+    "guideTitle": "隐私与格式说明",
+    "guideLocal": "所有解析与清除均在**浏览器本地**完成，照片**绝不上传**，也不重新压缩画质。",
+    "guideGps": "**GPS 坐标**仅以纯文本显示，不向外部地图发送请求。",
+    "guideFormats": "无损支持 **JPEG**、**PNG** 和 **WebP**，移除结尾隐藏数据并保留动态帧。",
+    "guideOrient": "若含 **EXIF 方向标签（2–8）**，清除后请确认图片方向。",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "moreAppsAria": "查看 TaiOne 的其他应用（在新标签页打开）",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点**“分享”**→**“添加到主屏幕”**→**“添加”**。",
+    "installAndroid": "在 Chrome 中点按**“⋮”**，选择**“安装”**或**“添加到主屏幕”**。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "queueTitle": "照片列表",
+    "runtimeError": "发生意外错误，请重新加载页面。"
+  },
+  "ja": {
+    "name": "日本語",
+    "appName": "EXIF情報削除ツール",
+    "beta": "Beta",
+    "dropTitle": "写真をドロップまたは選択",
+    "dropHint": "JPEG・PNG・WebP · 無劣化 · 貼り付け対応",
+    "browse": "写真を選択",
+    "addSample": "サンプル読込",
+    "stripAll": "メタデータを削除",
+    "stripOne": "メタデータを削除",
+    "downloadClean": "削除済みを保存",
+    "downloadZip": "まとめてZIP保存",
+    "downloadOne": "保存",
+    "clearQueue": "一覧を消去",
+    "removeItem": "外す",
+    "undo": "元に戻す",
+    "clearedToast": "一覧を消去しました",
+    "sampleBadge": "サンプル",
+    "statusDirty": "情報あり",
+    "statusGps": "GPSあり",
+    "statusClean": "削除済み",
+    "statusUnsupported": "非対応",
+    "summaryEmpty": "写真がありません",
+    "summaryReady": "{n} 枚 · {t} 項目を検出",
+    "summaryGps": "GPS情報あり",
+    "summaryClean": "{n} 枚 · すべて削除済み",
+    "privacyLocal": "100%ローカル処理・アップロードなし",
+    "catGps": "位置情報 / GPS",
+    "catCamera": "カメラ・レンズ",
+    "catDate": "日時・撮影者",
+    "catOther": "その他ブロック",
+    "noTags": "メタデータは検出されませんでした。",
+    "verifiedClean": "再検証済み：残り 0 項目",
+    "savedBytes": "{before} → {after}（{delta} 削減）",
+    "orientationWarn": "回転情報 ({o}) を検出。削除後に向きが変わる場合があります。",
+    "unsupportedHint": "JPEG・PNG・WebP に対応。HEIC/RAW は変換してください。",
+    "strippedToast": "{n} 枚の情報を削除しました",
+    "zipToast": "ZIPを作成しました（{n} 枚）",
+    "downloadedToast": "ダウンロード開始",
+    "sampleLoaded": "サンプルを読み込みました",
+    "addedToast": "{n} 枚追加しました",
+    "unsupportedToast": "{n} 件の非対応ファイルをスキップ",
+    "errorToast": "読み込みに失敗しました",
+    "prefTitle": "設定",
+    "keepIcc": "ICCカラープロファイルを残す",
+    "suffixLabel": "ファイル名",
+    "suffixClean": "-clean を付ける",
+    "suffixKeep": "元の名前を維持",
+    "shareTool": "このツールを共有",
+    "shareCopied": "リンクをコピーしました",
+    "shareText": "EXIF情報削除ツール — GPSやカメラ情報をブラウザ内で無劣化削除。アップロードなし。",
+    "guideTitle": "プライバシーと仕様",
+    "guideLocal": "処理は**ブラウザ内のみ**で行われ、写真は**送信も再圧縮もされません**。",
+    "guideGps": "**GPS座標**はテキスト表示のみ。外部地図へ通信しません。",
+    "guideFormats": "**JPEG**・**PNG**・**WebP** の無劣化削除に対応。末尾の隠しデータも除去します。",
+    "guideOrient": "**回転タグ (2–8)** がある画像は削除後に向きをご確認ください。",
+    "moreApps": "TaiOneの他のアプリ ↗",
+    "moreAppsAria": "TaiOneの他のアプリ（新しいタブで開く）",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で**「共有」**→**「ホーム画面に追加」**→**「追加」**。",
+    "installAndroid": "Chrome で**「⋮」**をタップし、**「インストール」**または**「ホーム画面に追加」**を選択。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "queueTitle": "写真一覧",
+    "runtimeError": "エラーが発生しました。再読み込みしてください。"
+  },
+  "ko": {
+    "name": "한국어",
+    "appName": "사진 EXIF 제거기",
+    "beta": "Beta",
+    "dropTitle": "사진을 놓거나 선택하세요",
+    "dropHint": "JPEG, PNG, WebP · 무손실 · 붙여넣기 지원",
+    "browse": "사진 선택",
+    "addSample": "샘플 불러오기",
+    "stripAll": "메타데이터 제거",
+    "stripOne": "메타데이터 제거",
+    "downloadClean": "정리된 사진 저장",
+    "downloadZip": "전체 ZIP 저장",
+    "downloadOne": "저장",
+    "clearQueue": "목록 비우기",
+    "removeItem": "삭제",
+    "undo": "되돌리기",
+    "clearedToast": "목록을 비웠습니다",
+    "sampleBadge": "샘플",
+    "statusDirty": "정보 있음",
+    "statusGps": "GPS 포함",
+    "statusClean": "제거됨",
+    "statusUnsupported": "미지원",
+    "summaryEmpty": "사진이 없습니다",
+    "summaryReady": "{n}장 · {t}개 항목 감지",
+    "summaryGps": "GPS 감지됨",
+    "summaryClean": "{n}장 · 모두 정리됨",
+    "privacyLocal": "100% 로컬 처리 · 업로드 없음",
+    "catGps": "위치 / GPS",
+    "catCamera": "카메라·렌즈",
+    "catDate": "날짜·저작자",
+    "catOther": "기타 블록",
+    "noTags": "감지된 메타데이터가 없습니다.",
+    "verifiedClean": "재검증 완료: 0개 남음",
+    "savedBytes": "{before} → {after} ({delta} 제거)",
+    "orientationWarn": "방향 태그({o}) 감지됨. 제거 후 회전될 수 있으니 확인하세요.",
+    "unsupportedHint": "JPEG, PNG, WebP만 무손실 지원합니다.",
+    "strippedToast": "{n}장 메타데이터 제거 완료",
+    "zipToast": "ZIP 준비 완료 ({n}장)",
+    "downloadedToast": "다운로드 시작",
+    "sampleLoaded": "샘플 사진을 불러왔습니다",
+    "addedToast": "{n}장 추가됨",
+    "unsupportedToast": "미지원 파일 {n}개 건너뜀",
+    "errorToast": "파일을 읽을 수 없습니다",
+    "prefTitle": "설정",
+    "keepIcc": "ICC 색상 프로필 유지",
+    "suffixLabel": "파일 이름",
+    "suffixClean": "-clean 붙이기",
+    "suffixKeep": "원본 이름 유지",
+    "shareTool": "도구 공유",
+    "shareCopied": "링크를 복사했습니다",
+    "shareText": "사진 EXIF 제거기 — 브라우저에서 GPS·카메라 정보를 무손실로 제거합니다. 업로드 없음.",
+    "guideTitle": "개인정보 및 제한",
+    "guideLocal": "모든 처리는 **브라우저 내부**에서만 실행되며 **업로드나 재압축**이 없습니다.",
+    "guideGps": "**GPS 좌표**는 텍스트로만 표시됩니다.",
+    "guideFormats": "**JPEG**, **PNG**, **WebP** 무손실 제거를 지원합니다.",
+    "guideOrient": "**방향 태그(2–8)**가 있는 사진은 저장 후 회전을 확인하세요.",
+    "moreApps": "TaiOne의 다른 앱 ↗",
+    "moreAppsAria": "TaiOne의 다른 앱 (새 탭에서 열기)",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 **공유** → **홈 화면에 추가** → **추가**.",
+    "installAndroid": "Chrome에서 **⋮** 메뉴 → **설치** 또는 **홈 화면에 추가**.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "queueTitle": "사진 목록",
+    "runtimeError": "오류가 발생했습니다. 새로고침해 주세요."
+  },
+  "es": {
+    "name": "Español",
+    "appName": "Eliminador EXIF",
+    "beta": "Beta",
+    "dropTitle": "Suelta fotos aquí o elige archivos",
+    "dropHint": "JPEG, PNG, WebP · Sin pérdida · Pegar",
+    "browse": "Elegir fotos",
+    "addSample": "Cargar ejemplo",
+    "stripAll": "Eliminar metadatos",
+    "stripOne": "Eliminar metadatos",
+    "downloadClean": "Descargar limpia",
+    "downloadZip": "Descargar todo (ZIP)",
+    "downloadOne": "Descargar",
+    "clearQueue": "Vaciar lista",
+    "removeItem": "Quitar",
+    "undo": "Deshacer",
+    "clearedToast": "Lista vaciada",
+    "sampleBadge": "Ejemplo",
+    "statusDirty": "Con metadatos",
+    "statusGps": "Con GPS",
+    "statusClean": "Limpia",
+    "statusUnsupported": "No admitido",
+    "summaryEmpty": "Sin fotos cargadas",
+    "summaryReady": "{n} foto(s) · {t} dato(s)",
+    "summaryGps": "GPS detectado",
+    "summaryClean": "{n} foto(s) · Limpias",
+    "privacyLocal": "100% local · Sin subidas",
+    "catGps": "Ubicación / GPS",
+    "catCamera": "Cámara y lente",
+    "catDate": "Fechas y autoría",
+    "catOther": "Bloques ocultos",
+    "noTags": "No se encontraron metadatos.",
+    "verifiedClean": "Verificado: 0 metadatos restantes",
+    "savedBytes": "{before} → {after} ({delta} menos)",
+    "orientationWarn": "Etiqueta de orientación ({o}). Revisa el giro tras limpiar.",
+    "unsupportedHint": "Admite JPEG, PNG y WebP sin pérdida.",
+    "strippedToast": "Metadatos eliminados de {n} foto(s)",
+    "zipToast": "ZIP listo ({n} fotos)",
+    "downloadedToast": "Descarga iniciada",
+    "sampleLoaded": "Ejemplo cargado",
+    "addedToast": "{n} foto(s) añadida(s)",
+    "unsupportedToast": "{n} archivo(s) omitido(s)",
+    "errorToast": "No se pudo leer el archivo",
+    "prefTitle": "Preferencias",
+    "keepIcc": "Conservar perfil ICC",
+    "suffixLabel": "Nombre de archivo",
+    "suffixClean": "Añadir -clean",
+    "suffixKeep": "Nombre original",
+    "shareTool": "Compartir herramienta",
+    "shareCopied": "Enlace copiado",
+    "shareText": "Eliminador EXIF — inspecciona y borra metadatos GPS y de cámara sin pérdida, en tu navegador.",
+    "guideTitle": "Privacidad y límites",
+    "guideLocal": "Todo ocurre **en tu navegador**. Tus fotos **no se suben** ni recomprimen.",
+    "guideGps": "Las coordenadas **GPS** se muestran solo como texto.",
+    "guideFormats": "Admite **JPEG**, **PNG** y **WebP** sin pérdida.",
+    "guideOrient": "Si hay **orientación EXIF (2–8)**, verifica la rotación al guardar.",
+    "moreApps": "Más apps de TaiOne ↗",
+    "moreAppsAria": "Más apps de TaiOne (se abre en otra pestaña)",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca **Compartir** → **Añadir a pantalla de inicio** → **Añadir**.",
+    "installAndroid": "En Chrome, abre **⋮** y elige **Instalar** o **Añadir a la pantalla de inicio**.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "queueTitle": "Fotos",
+    "runtimeError": "Ocurrió un error. Recarga la página."
+  },
+  "pt": {
+    "name": "Português",
+    "appName": "Removedor de EXIF",
+    "beta": "Beta",
+    "dropTitle": "Solte fotos aqui ou escolha",
+    "dropHint": "JPEG, PNG, WebP · Sem perdas · Colar",
+    "browse": "Escolher fotos",
+    "addSample": "Carregar exemplo",
+    "stripAll": "Remover metadados",
+    "stripOne": "Remover metadados",
+    "downloadClean": "Baixar limpa",
+    "downloadZip": "Baixar tudo (ZIP)",
+    "downloadOne": "Baixar",
+    "clearQueue": "Limpar lista",
+    "removeItem": "Remover",
+    "undo": "Desfazer",
+    "clearedToast": "Lista limpa",
+    "sampleBadge": "Exemplo",
+    "statusDirty": "Com metadados",
+    "statusGps": "Com GPS",
+    "statusClean": "Limpa",
+    "statusUnsupported": "Não suportado",
+    "summaryEmpty": "Nenhuma foto carregada",
+    "summaryReady": "{n} foto(s) · {t} item(ns)",
+    "summaryGps": "GPS detectado",
+    "summaryClean": "{n} foto(s) · Limpas",
+    "privacyLocal": "100% local · Nada é enviado",
+    "catGps": "Localização / GPS",
+    "catCamera": "Câmera e lente",
+    "catDate": "Datas e autoria",
+    "catOther": "Outros blocos",
+    "noTags": "Nenhum metadado encontrado.",
+    "verifiedClean": "Verificado: 0 metadados restantes",
+    "savedBytes": "{before} → {after} ({delta} removido)",
+    "orientationWarn": "Orientação ({o}) detectada. Confira a rotação após limpar.",
+    "unsupportedHint": "Suporta JPEG, PNG e WebP sem perdas.",
+    "strippedToast": "Metadados removidos de {n} foto(s)",
+    "zipToast": "ZIP pronto ({n} fotos)",
+    "downloadedToast": "Download iniciado",
+    "sampleLoaded": "Exemplo carregado",
+    "addedToast": "{n} foto(s) adicionada(s)",
+    "unsupportedToast": "{n} arquivo(s) ignorado(s)",
+    "errorToast": "Não foi possível ler o arquivo",
+    "prefTitle": "Preferências",
+    "keepIcc": "Manter perfil ICC",
+    "suffixLabel": "Nome do arquivo",
+    "suffixClean": "Adicionar -clean",
+    "suffixKeep": "Manter nome original",
+    "shareTool": "Compartilhar ferramenta",
+    "shareCopied": "Link copiado",
+    "shareText": "Removedor de EXIF — remova GPS e metadados de câmera localmente, sem perdas.",
+    "guideTitle": "Privacidade e limites",
+    "guideLocal": "Tudo roda **localmente no navegador**, sem **envio** nem recompressão.",
+    "guideGps": "Coordenadas **GPS** aparecem apenas como texto.",
+    "guideFormats": "Suporta **JPEG**, **PNG** e **WebP** sem perdas.",
+    "guideOrient": "Verifique fotos com **orientação EXIF (2–8)** após limpar.",
+    "moreApps": "Mais apps de TaiOne ↗",
+    "moreAppsAria": "Mais apps de TaiOne (abre em nova aba)",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em **Compartilhar** → **Adicionar à Tela de Início** → **Adicionar**.",
+    "installAndroid": "No Chrome, abra **⋮** e escolha **Instalar** ou **Adicionar à tela inicial**.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "queueTitle": "Fotos",
+    "runtimeError": "Erro inesperado. Recarregue a página."
+  },
+  "fr": {
+    "name": "Français",
+    "appName": "Effaceur EXIF",
+    "beta": "Beta",
+    "dropTitle": "Déposez des photos ou parcourez",
+    "dropHint": "JPEG, PNG, WebP · Sans perte · Coller",
+    "browse": "Choisir des photos",
+    "addSample": "Charger l’exemple",
+    "stripAll": "Effacer métadonnées",
+    "stripOne": "Effacer métadonnées",
+    "downloadClean": "Télécharger",
+    "downloadZip": "Tout télécharger (ZIP)",
+    "downloadOne": "Télécharger",
+    "clearQueue": "Vider la liste",
+    "removeItem": "Retirer",
+    "undo": "Annuler",
+    "clearedToast": "Liste vidée",
+    "sampleBadge": "Exemple",
+    "statusDirty": "Métadonnées",
+    "statusGps": "GPS détecté",
+    "statusClean": "Nettoyée",
+    "statusUnsupported": "Non pris",
+    "summaryEmpty": "Aucune photo",
+    "summaryReady": "{n} photo(s) · {t} balise(s)",
+    "summaryGps": "GPS détecté",
+    "summaryClean": "{n} photo(s) · Nettoyées",
+    "privacyLocal": "100% local · Aucun envoi",
+    "catGps": "Position / GPS",
+    "catCamera": "Appareil et objectif",
+    "catDate": "Dates et auteur",
+    "catOther": "Autres blocs",
+    "noTags": "Aucune métadonnée détectée.",
+    "verifiedClean": "Vérifié : 0 métadonnée restante",
+    "savedBytes": "{before} → {after} ({delta} retiré)",
+    "orientationWarn": "Orientation ({o}) détectée. Vérifiez la rotation après nettoyage.",
+    "unsupportedHint": "Prend en charge JPEG, PNG et WebP sans perte.",
+    "strippedToast": "{n} photo(s) nettoyée(s)",
+    "zipToast": "ZIP prêt ({n} photos)",
+    "downloadedToast": "Téléchargement lancé",
+    "sampleLoaded": "Exemple chargé",
+    "addedToast": "{n} photo(s) ajoutée(s)",
+    "unsupportedToast": "{n} fichier(s) ignoré(s)",
+    "errorToast": "Impossible de lire le fichier",
+    "prefTitle": "Préférences",
+    "keepIcc": "Conserver le profil ICC",
+    "suffixLabel": "Nom de fichier",
+    "suffixClean": "Ajouter -clean",
+    "suffixKeep": "Nom d’origine",
+    "shareTool": "Partager l’outil",
+    "shareCopied": "Lien copié",
+    "shareText": "Effaceur EXIF — supprimez GPS et métadonnées photo sans perte, directement dans le navigateur.",
+    "guideTitle": "Confidentialité et limites",
+    "guideLocal": "Tout reste **en local** dans votre navigateur, sans **envoi** ni réencodage.",
+    "guideGps": "Les coordonnées **GPS** sont affichées en texte brut uniquement.",
+    "guideFormats": "Compatible **JPEG**, **PNG** et **WebP** sans perte.",
+    "guideOrient": "Vérifiez la rotation des photos avec **orientation EXIF (2–8)**.",
+    "moreApps": "Autres applis de TaiOne ↗",
+    "moreAppsAria": "Autres applis de TaiOne (nouvel onglet)",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez **Partager** → **Sur l’écran d’accueil** → **Ajouter**.",
+    "installAndroid": "Dans Chrome, ouvrez **⋮** et choisissez **Installer** ou **Ajouter à l’écran d’accueil**.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "queueTitle": "Photos",
+    "runtimeError": "Erreur inattendue. Rechargez la page."
+  },
+  "de": {
+    "name": "Deutsch",
+    "appName": "EXIF-Entferner",
+    "beta": "Beta",
+    "dropTitle": "Fotos ablegen oder auswählen",
+    "dropHint": "JPEG, PNG, WebP · Verlustfrei · Einfügen",
+    "browse": "Fotos wählen",
+    "addSample": "Beispiel laden",
+    "stripAll": "Metadaten entfernen",
+    "stripOne": "Metadaten entfernen",
+    "downloadClean": "Bereinigt speichern",
+    "downloadZip": "Alle als ZIP laden",
+    "downloadOne": "Speichern",
+    "clearQueue": "Liste leeren",
+    "removeItem": "Entfernen",
+    "undo": "Rückgängig",
+    "clearedToast": "Liste geleert",
+    "sampleBadge": "Beispiel",
+    "statusDirty": "Metadaten",
+    "statusGps": "GPS gefunden",
+    "statusClean": "Bereinigt",
+    "statusUnsupported": "Nicht unterst.",
+    "summaryEmpty": "Keine Fotos geladen",
+    "summaryReady": "{n} Foto(s) · {t} Eintrag/Einträge",
+    "summaryGps": "GPS erkannt",
+    "summaryClean": "{n} Foto(s) · Alle bereinigt",
+    "privacyLocal": "100 % lokal · Kein Upload",
+    "catGps": "Standort / GPS",
+    "catCamera": "Kamera & Objektiv",
+    "catDate": "Datum & Urheber",
+    "catOther": "Weitere Blöcke",
+    "noTags": "Keine Metadaten gefunden.",
+    "verifiedClean": "Geprüft: 0 Metadaten verbleiben",
+    "savedBytes": "{before} → {after} ({delta} entfernt)",
+    "orientationWarn": "Ausrichtung ({o}) erkannt. Drehung nach dem Bereinigen prüfen.",
+    "unsupportedHint": "Verlustfrei für JPEG, PNG und WebP.",
+    "strippedToast": "Metadaten aus {n} Foto(s) entfernt",
+    "zipToast": "ZIP bereit ({n} Fotos)",
+    "downloadedToast": "Download gestartet",
+    "sampleLoaded": "Beispiel geladen",
+    "addedToast": "{n} Foto(s) hinzugefügt",
+    "unsupportedToast": "{n} Datei(en) übersprungen",
+    "errorToast": "Datei nicht lesbar",
+    "prefTitle": "Einstellungen",
+    "keepIcc": "ICC-Farbprofil behalten",
+    "suffixLabel": "Dateiname",
+    "suffixClean": "-clean anhängen",
+    "suffixKeep": "Originalname",
+    "shareTool": "Tool teilen",
+    "shareCopied": "Link kopiert",
+    "shareText": "EXIF-Entferner — GPS- und Kameradaten verlustfrei im Browser entfernen, ohne Upload.",
+    "guideTitle": "Datenschutz & Grenzen",
+    "guideLocal": "Alles läuft **lokal im Browser**, ohne **Upload** oder Neu-Komprimierung.",
+    "guideGps": "**GPS-Daten** erscheinen nur als reiner Text.",
+    "guideFormats": "Unterstützt **JPEG**, **PNG** und **WebP** verlustfrei.",
+    "guideOrient": "Bei **EXIF-Ausrichtung (2–8)** bitte Drehung prüfen.",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "moreAppsAria": "Weitere Apps von TaiOne (neuer Tab)",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf **Teilen** → **Zum Home-Bildschirm** → **Hinzufügen** tippen.",
+    "installAndroid": "In Chrome **⋮** öffnen und **Installieren** oder **Zum Startbildschirm hinzufügen** wählen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "queueTitle": "Fotos",
+    "runtimeError": "Unerwarteter Fehler. Bitte neu laden."
+  },
+  "it": {
+    "name": "Italiano",
+    "appName": "Rimozione EXIF",
+    "beta": "Beta",
+    "dropTitle": "Trascina le foto o scegli",
+    "dropHint": "JPEG, PNG, WebP · Senza perdita · Incolla",
+    "browse": "Scegli foto",
+    "addSample": "Carica esempio",
+    "stripAll": "Rimuovi metadati",
+    "stripOne": "Rimuovi metadati",
+    "downloadClean": "Scarica pulita",
+    "downloadZip": "Scarica tutto (ZIP)",
+    "downloadOne": "Scarica",
+    "clearQueue": "Svuota elenco",
+    "removeItem": "Rimuovi",
+    "undo": "Annulla",
+    "clearedToast": "Elenco svuotato",
+    "sampleBadge": "Esempio",
+    "statusDirty": "Metadati",
+    "statusGps": "GPS rilevato",
+    "statusClean": "Pulita",
+    "statusUnsupported": "Non supp.",
+    "summaryEmpty": "Nessuna foto",
+    "summaryReady": "{n} foto · {t} tag",
+    "summaryGps": "GPS rilevato",
+    "summaryClean": "{n} foto · Tutte pulite",
+    "privacyLocal": "100% locale · Nessun caricamento",
+    "catGps": "Posizione / GPS",
+    "catCamera": "Fotocamera e lente",
+    "catDate": "Date e autore",
+    "catOther": "Altri blocchi",
+    "noTags": "Nessun metadato rilevato.",
+    "verifiedClean": "Verificato: 0 metadati rimasti",
+    "savedBytes": "{before} → {after} ({delta} rimossi)",
+    "orientationWarn": "Orientamento ({o}) rilevato. Controlla la rotazione dopo la pulizia.",
+    "unsupportedHint": "Supporta JPEG, PNG e WebP senza perdita.",
+    "strippedToast": "Rimossi metadati da {n} foto",
+    "zipToast": "ZIP pronto ({n} foto)",
+    "downloadedToast": "Download avviato",
+    "sampleLoaded": "Esempio caricato",
+    "addedToast": "{n} foto aggiunte",
+    "unsupportedToast": "{n} file ignorati",
+    "errorToast": "Impossibile leggere il file",
+    "prefTitle": "Preferenze",
+    "keepIcc": "Mantieni profilo ICC",
+    "suffixLabel": "Nome file",
+    "suffixClean": "Aggiungi -clean",
+    "suffixKeep": "Nome originale",
+    "shareTool": "Condividi strumento",
+    "shareCopied": "Link copiato",
+    "shareText": "Rimozione EXIF — elimina GPS e metadati foto senza perdita nel browser.",
+    "guideTitle": "Privacy e limiti",
+    "guideLocal": "Tutto avviene **nel browser**, senza **caricamenti** né ricompressione.",
+    "guideGps": "Le coordinate **GPS** sono mostrate solo come testo.",
+    "guideFormats": "Supporta **JPEG**, **PNG** e **WebP** senza perdita.",
+    "guideOrient": "Controlla l’orientamento per foto con **tag EXIF (2–8)**.",
+    "moreApps": "Altre app di TaiOne ↗",
+    "moreAppsAria": "Altre app di TaiOne (nuova scheda)",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca **Condividi** → **Aggiungi alla schermata Home** → **Aggiungi**.",
+    "installAndroid": "In Chrome apri **⋮** e scegli **Installa** o **Aggiungi a schermata Home**.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "queueTitle": "Foto",
+    "runtimeError": "Errore imprevisto. Ricarica la pagina."
+  },
+  "ru": {
+    "name": "Русский",
+    "appName": "Очистка EXIF",
+    "beta": "Beta",
+    "dropTitle": "Перетащите фото или выберите",
+    "dropHint": "JPEG, PNG, WebP · Без потерь · Вставка",
+    "browse": "Выбрать фото",
+    "addSample": "Пример",
+    "stripAll": "Удалить метаданные",
+    "stripOne": "Удалить метаданные",
+    "downloadClean": "Скачать чистое",
+    "downloadZip": "Скачать всё (ZIP)",
+    "downloadOne": "Скачать",
+    "clearQueue": "Очистить список",
+    "removeItem": "Убрать",
+    "undo": "Отменить",
+    "clearedToast": "Список очищен",
+    "sampleBadge": "Пример",
+    "statusDirty": "Метаданные",
+    "statusGps": "Есть GPS",
+    "statusClean": "Очищено",
+    "statusUnsupported": "Не подд.",
+    "summaryEmpty": "Нет загруженных фото",
+    "summaryReady": "{n} фото · {t} тег(ов)",
+    "summaryGps": "Обнаружен GPS",
+    "summaryClean": "{n} фото · Всё очищено",
+    "privacyLocal": "100% локально · Без загрузки",
+    "catGps": "Геопозиция / GPS",
+    "catCamera": "Камера и объектив",
+    "catDate": "Дата и автор",
+    "catOther": "Другие блоки",
+    "noTags": "Метаданные не найдены.",
+    "verifiedClean": "Проверено: осталось 0 тегов",
+    "savedBytes": "{before} → {after} (−{delta})",
+    "orientationWarn": "Тег ориентации ({o}). Проверьте поворот после очистки.",
+    "unsupportedHint": "Поддерживаются JPEG, PNG и WebP.",
+    "strippedToast": "Очищено фото: {n}",
+    "zipToast": "ZIP готов ({n} фото)",
+    "downloadedToast": "Загрузка начата",
+    "sampleLoaded": "Пример загружен",
+    "addedToast": "Добавлено фото: {n}",
+    "unsupportedToast": "Пропущено файлов: {n}",
+    "errorToast": "Ошибка чтения файла",
+    "prefTitle": "Настройки",
+    "keepIcc": "Сохранить ICC-профиль",
+    "suffixLabel": "Имя файла",
+    "suffixClean": "Добавить -clean",
+    "suffixKeep": "Исходное имя",
+    "shareTool": "Поделиться",
+    "shareCopied": "Ссылка скопирована",
+    "shareText": "Очистка EXIF — удаление GPS и метаданных фото без потерь прямо в браузере.",
+    "guideTitle": "Приватность и форматы",
+    "guideLocal": "Всё работает **локально**, без **загрузки** и пережатия.",
+    "guideGps": "Координаты **GPS** показаны только текстом.",
+    "guideFormats": "Поддержка **JPEG**, **PNG** и **WebP** без потерь.",
+    "guideOrient": "Проверьте поворот при **ориентации EXIF (2–8)**.",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "moreAppsAria": "Другие приложения TaiOne (новая вкладка)",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите **«Поделиться»** → **«На экран Домой»** → **«Добавить»**.",
+    "installAndroid": "В Chrome откройте **⋮** и выберите **«Установить»** или **«Добавить на главный экран»**.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "queueTitle": "Фото",
+    "runtimeError": "Ошибка. Перезагрузите страницу."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appName": "EXIF Temizleyici",
+    "beta": "Beta",
+    "dropTitle": "Fotoğraf bırakın veya seçin",
+    "dropHint": "JPEG, PNG, WebP · Kayıpsız · Yapıştır",
+    "browse": "Fotoğraf seç",
+    "addSample": "Örnek yükle",
+    "stripAll": "Meta veriyi sil",
+    "stripOne": "Meta veriyi sil",
+    "downloadClean": "Temiz indir",
+    "downloadZip": "Tümünü indir (ZIP)",
+    "downloadOne": "İndir",
+    "clearQueue": "Listeyi temizle",
+    "removeItem": "Kaldır",
+    "undo": "Geri al",
+    "clearedToast": "Liste temizlendi",
+    "sampleBadge": "Örnek",
+    "statusDirty": "Veri var",
+    "statusGps": "GPS var",
+    "statusClean": "Temiz",
+    "statusUnsupported": "Desteksiz",
+    "summaryEmpty": "Fotoğraf yok",
+    "summaryReady": "{n} fotoğraf · {t} etiket",
+    "summaryGps": "GPS algılandı",
+    "summaryClean": "{n} fotoğraf · Temiz",
+    "privacyLocal": "%100 yerel · Yükleme yok",
+    "catGps": "Konum / GPS",
+    "catCamera": "Kamera ve lens",
+    "catDate": "Tarih ve sahip",
+    "catOther": "Diğer bloklar",
+    "noTags": "Meta veri bulunamadı.",
+    "verifiedClean": "Doğrulandı: 0 etiket kaldı",
+    "savedBytes": "{before} → {after} ({delta} silindi)",
+    "orientationWarn": "Yön etiketi ({o}) bulundu. Kaydettikten sonra yönü kontrol edin.",
+    "unsupportedHint": "JPEG, PNG ve WebP kayıpsız desteklenir.",
+    "strippedToast": "{n} fotoğraf temizlendi",
+    "zipToast": "ZIP hazır ({n} fotoğraf)",
+    "downloadedToast": "İndirme başladı",
+    "sampleLoaded": "Örnek yüklendi",
+    "addedToast": "{n} fotoğraf eklendi",
+    "unsupportedToast": "{n} dosya atlandı",
+    "errorToast": "Dosya okunamadı",
+    "prefTitle": "Tercihler",
+    "keepIcc": "ICC renk profilini koru",
+    "suffixLabel": "Dosya adı",
+    "suffixClean": "-clean ekle",
+    "suffixKeep": "Orijinal ad",
+    "shareTool": "Aracı paylaş",
+    "shareCopied": "Bağlantı kopyalandı",
+    "shareText": "EXIF Temizleyici — GPS ve kamera verilerini tarayıcıda kayıpsız silin.",
+    "guideTitle": "Gizlilik ve sınırlar",
+    "guideLocal": "Tüm işlemler **tarayıcınızda** yapılır, **yükleme** yoktur.",
+    "guideGps": "**GPS koordinatları** yalnız metin olarak gösterilir.",
+    "guideFormats": "**JPEG**, **PNG** ve **WebP** kayıpsız desteklenir.",
+    "guideOrient": "**Yön etiketi (2–8)** varsa dönmeyi kontrol edin.",
+    "moreApps": "TaiOne’un diğer uygulamaları ↗",
+    "moreAppsAria": "TaiOne’un diğer uygulamaları (yeni sekme)",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de **Paylaş** → **Ana Ekrana Ekle** → **Ekle**.",
+    "installAndroid": "Chrome’da **⋮** menüsünden **Yükle** veya **Ana ekrana ekle** seçin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "queueTitle": "Fotoğraflar",
+    "runtimeError": "Hata oluştu. Sayfayı yenileyin."
+  },
+  "ar": {
+    "name": "العربية",
+    "appName": "مزيل بيانات EXIF",
+    "beta": "Beta",
+    "dropTitle": "أسقط الصور هنا أو اخترها",
+    "dropHint": "JPEG وPNG وWebP · دون فقدان جودة",
+    "browse": "اختيار صور",
+    "addSample": "تحميل مثال",
+    "stripAll": "حذف البيانات",
+    "stripOne": "حذف البيانات",
+    "downloadClean": "تنزيل الصورة",
+    "downloadZip": "تنزيل الكل (ZIP)",
+    "downloadOne": "تنزيل",
+    "clearQueue": "مسح القائمة",
+    "removeItem": "إزالة",
+    "undo": "تراجع",
+    "clearedToast": "تم مسح القائمة",
+    "sampleBadge": "مثال",
+    "statusDirty": "بها بيانات",
+    "statusGps": "يوجد GPS",
+    "statusClean": "نظيفة",
+    "statusUnsupported": "غير مدعوم",
+    "summaryEmpty": "لا توجد صور",
+    "summaryReady": "{n} صور · {t} بيانات",
+    "summaryGps": "تم اكتشاف GPS",
+    "summaryClean": "{n} صور · نظيفة",
+    "privacyLocal": "محلي 100% · دون رفع",
+    "catGps": "الموقع / GPS",
+    "catCamera": "الكاميرا والعدسة",
+    "catDate": "التاريخ والمالك",
+    "catOther": "كتل أخرى",
+    "noTags": "لا توجد بيانات وصفية.",
+    "verifiedClean": "تم التحقق: 0 بيانات متبقية",
+    "savedBytes": "{before} → {after} (أزيل {delta})",
+    "orientationWarn": "تم اكتشاف اتجاه ({o}). تحقق من تدوير الصورة.",
+    "unsupportedHint": "يدعم JPEG وPNG وWebP دون فقدان.",
+    "strippedToast": "تم تنظيف {n} صور",
+    "zipToast": "ملف ZIP جاهز ({n})",
+    "downloadedToast": "بدأ التنزيل",
+    "sampleLoaded": "تم تحميل المثال",
+    "addedToast": "أضيفت {n} صور",
+    "unsupportedToast": "تم تخطي {n} ملفات",
+    "errorToast": "تعذرت قراءة الملف",
+    "prefTitle": "التفضيلات",
+    "keepIcc": "الاحتفاظ بملف ألوان ICC",
+    "suffixLabel": "اسم الملف",
+    "suffixClean": "إضافة -clean",
+    "suffixKeep": "الاسم الأصلي",
+    "shareTool": "مشاركة الأداة",
+    "shareCopied": "تم نسخ الرابط",
+    "shareText": "مزيل بيانات EXIF — احذف بيانات GPS والكاميرا محليًا دون رفع.",
+    "guideTitle": "الخصوصية والحدود",
+    "guideLocal": "تتم المعالجة **محليًا في المتصفح** دون **رفع الصور** أو إعادة ضغطها.",
+    "guideGps": "تُعرض إحداثيات **GPS** كنص فقط.",
+    "guideFormats": "يدعم **JPEG** و**PNG** و**WebP** دون فقدان.",
+    "guideOrient": "تحقق من تدوير الصور التي تحتوي على **وسم الاتجاه (2–8)**.",
+    "moreApps": "المزيد من تطبيقات TaiOne ↗",
+    "moreAppsAria": "المزيد من تطبيقات TaiOne (تبويب جديد)",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر **مشاركة** ← **إضافة إلى الشاشة الرئيسية** ← **إضافة**.",
+    "installAndroid": "في Chrome افتح **⋮** واختر **تثبيت** أو **إضافة إلى الشاشة الرئيسية**.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "queueTitle": "الصور",
+    "runtimeError": "حدث خطأ غير متوقع. أعد التحميل."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appName": "EXIF मेटाडेटा हटाएँ",
+    "beta": "Beta",
+    "dropTitle": "फ़ोटो छोड़ें या चुनें",
+    "dropHint": "JPEG, PNG, WebP · बिना गुणवत्ता खोए",
+    "browse": "फ़ोटो चुनें",
+    "addSample": "उदाहरण लोड करें",
+    "stripAll": "मेटाडेटा हटाएँ",
+    "stripOne": "मेटाडेटा हटाएँ",
+    "downloadClean": "साफ़ फ़ोटो डाउनलोड",
+    "downloadZip": "सभी ZIP डाउनलोड",
+    "downloadOne": "डाउनलोड",
+    "clearQueue": "सूची साफ़ करें",
+    "removeItem": "हटाएँ",
+    "undo": "पूर्ववत",
+    "clearedToast": "सूची साफ़ की गई",
+    "sampleBadge": "उदाहरण",
+    "statusDirty": "डेटा मौजूद",
+    "statusGps": "GPS मिला",
+    "statusClean": "साफ़",
+    "statusUnsupported": "असमर्थित",
+    "summaryEmpty": "कोई फ़ोटो नहीं",
+    "summaryReady": "{n} फ़ोटो · {t} टैग",
+    "summaryGps": "GPS मिला",
+    "summaryClean": "{n} फ़ोटो · सब साफ़",
+    "privacyLocal": "100% लोकल · कोई अपलोड नहीं",
+    "catGps": "स्थान / GPS",
+    "catCamera": "कैमरा व लेंस",
+    "catDate": "तिथि व लेखक",
+    "catOther": "अन्य ब्लॉक",
+    "noTags": "कोई मेटाडेटा नहीं मिला।",
+    "verifiedClean": "सत्यापित: 0 टैग शेष",
+    "savedBytes": "{before} → {after} ({delta} हटाया)",
+    "orientationWarn": "ओरिएंटेशन ({o}) मिला। हटाने के बाद घुमाव जाँचें।",
+    "unsupportedHint": "JPEG, PNG और WebP समर्थित हैं।",
+    "strippedToast": "{n} फ़ोटो से मेटाडेटा हटाया",
+    "zipToast": "ZIP तैयार ({n} फ़ोटो)",
+    "downloadedToast": "डाउनलोड शुरू",
+    "sampleLoaded": "उदाहरण लोड हुआ",
+    "addedToast": "{n} फ़ोटो जोड़े गए",
+    "unsupportedToast": "{n} फ़ाइलें छोड़ी गईं",
+    "errorToast": "फ़ाइल नहीं पढ़ी जा सकी",
+    "prefTitle": "प्राथमिकताएँ",
+    "keepIcc": "ICC कलर प्रोफ़ाइल रखें",
+    "suffixLabel": "फ़ाइल नाम",
+    "suffixClean": "-clean जोड़ें",
+    "suffixKeep": "मूल नाम रखें",
+    "shareTool": "टूल साझा करें",
+    "shareCopied": "लिंक कॉपी हुआ",
+    "shareText": "EXIF मेटाडेटा हटाएँ — ब्राउज़र में बिना अपलोड किए GPS और कैमरा डेटा हटाएँ।",
+    "guideTitle": "गोपनीयता और सीमाएँ",
+    "guideLocal": "सब कुछ **ब्राउज़र में लोकल** चलता है, **कोई अपलोड नहीं**।",
+    "guideGps": "**GPS** केवल टेक्स्ट के रूप में दिखता है।",
+    "guideFormats": "**JPEG**, **PNG** और **WebP** समर्थित हैं।",
+    "guideOrient": "**EXIF ओरिएंटेशन (2–8)** होने पर घुमाव जाँचें।",
+    "moreApps": "TaiOne के अन्य ऐप ↗",
+    "moreAppsAria": "TaiOne के अन्य ऐप (नया टैब)",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में **शेयर करें** → **होम स्क्रीन पर जोड़ें** → **जोड़ें**।",
+    "installAndroid": "Chrome में **⋮** खोलें और **इंस्टॉल करें** चुनें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "queueTitle": "फ़ोटो सूची",
+    "runtimeError": "त्रुटि हुई। पृष्ठ फिर लोड करें।"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appName": "EXIF মুছে ফেলুন",
+    "beta": "Beta",
+    "dropTitle": "ছবি ছাড়ুন বা বাছুন",
+    "dropHint": "JPEG, PNG, WebP · মান নষ্ট নয়",
+    "browse": "ছবি বাছুন",
+    "addSample": "নমুনা লোড করুন",
+    "stripAll": "মেটাডেটা মুছুন",
+    "stripOne": "মেটাডেটা মুছুন",
+    "downloadClean": "পরিষ্কার ছবি নামান",
+    "downloadZip": "সব ZIP নামান",
+    "downloadOne": "নামান",
+    "clearQueue": "তালিকা মুছুন",
+    "removeItem": "সরান",
+    "undo": "ফিরিয়ে আনুন",
+    "clearedToast": "তালিকা পরিষ্কার",
+    "sampleBadge": "নমুনা",
+    "statusDirty": "ডেটা আছে",
+    "statusGps": "GPS আছে",
+    "statusClean": "পরিষ্কার",
+    "statusUnsupported": "অসমর্থিত",
+    "summaryEmpty": "কোনো ছবি নেই",
+    "summaryReady": "{n} ছবি · {t} ট্যাগ",
+    "summaryGps": "GPS পাওয়া গেছে",
+    "summaryClean": "{n} ছবি · সব পরিষ্কার",
+    "privacyLocal": "১০০% লোকাল · আপলোড নেই",
+    "catGps": "অবস্থান / GPS",
+    "catCamera": "ক্যামেরা ও লেন্স",
+    "catDate": "তারিখ ও লেখক",
+    "catOther": "অন্যান্য ব্লক",
+    "noTags": "কোনো মেটাডেটা নেই।",
+    "verifiedClean": "যাচাইকৃত: ০ ট্যাগ বাকি",
+    "savedBytes": "{before} → {after} ({delta} বাদ)",
+    "orientationWarn": "ওরিয়েন্টেশন ({o}) আছে। মুছে ফেলার পর দিক যাচাই করুন।",
+    "unsupportedHint": "JPEG, PNG ও WebP সমর্থিত।",
+    "strippedToast": "{n} ছবির মেটাডেটা মুছেছে",
+    "zipToast": "ZIP তৈরি ({n} ছবি)",
+    "downloadedToast": "ডাউনলোড শুরু",
+    "sampleLoaded": "নমুনা লোড হয়েছে",
+    "addedToast": "{n} ছবি যুক্ত হয়েছে",
+    "unsupportedToast": "{n} ফাইল বাদ পড়েছে",
+    "errorToast": "ফাইল পড়া যায়নি",
+    "prefTitle": "পছন্দ",
+    "keepIcc": "ICC রঙের প্রোফাইল রাখুন",
+    "suffixLabel": "ফাইলের নাম",
+    "suffixClean": "-clean যোগ করুন",
+    "suffixKeep": "মূল নাম রাখুন",
+    "shareTool": "শেয়ার করুন",
+    "shareCopied": "লিঙ্ক কপি হয়েছে",
+    "shareText": "EXIF মুছে ফেলুন — আপলোড ছাড়াই ব্রাউজারে GPS ও ক্যামেরা তথ্য মুছুন।",
+    "guideTitle": "গোপনীয়তা ও সীমা",
+    "guideLocal": "সব কাজ **ব্রাউজারে লোকালভাবে** হয়, **আপলোড নেই**।",
+    "guideGps": "**GPS** শুধু টেক্সট হিসেবে দেখানো হয়।",
+    "guideFormats": "**JPEG**, **PNG** ও **WebP** সমর্থিত।",
+    "guideOrient": "**ওরিয়েন্টেশন (2–8)** থাকলে ঘোরানো যাচাই করুন।",
+    "moreApps": "TaiOne-এর আরও অ্যাপ ↗",
+    "moreAppsAria": "TaiOne-এর আরও অ্যাপ (নতুন ট্যাব)",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে **শেয়ার** → **হোম স্ক্রিনে যোগ করুন** → **যোগ করুন**।",
+    "installAndroid": "Chrome-এ **⋮** মেনু খুলে **ইনস্টল করুন** বাছুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "queueTitle": "ছবির তালিকা",
+    "runtimeError": "সমস্যা হয়েছে। পৃষ্ঠা রিলোড করুন।"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appName": "Penghapus EXIF",
+    "beta": "Beta",
+    "dropTitle": "Letakkan foto atau pilih",
+    "dropHint": "JPEG, PNG, WebP · Tanpa kehilangan kualitas",
+    "browse": "Pilih foto",
+    "addSample": "Muat contoh",
+    "stripAll": "Hapus metadata",
+    "stripOne": "Hapus metadata",
+    "downloadClean": "Unduh bersih",
+    "downloadZip": "Unduh semua (ZIP)",
+    "downloadOne": "Unduh",
+    "clearQueue": "Kosongkan",
+    "removeItem": "Hapus",
+    "undo": "Urungkan",
+    "clearedToast": "Daftar dikosongkan",
+    "sampleBadge": "Contoh",
+    "statusDirty": "Ada data",
+    "statusGps": "Ada GPS",
+    "statusClean": "Bersih",
+    "statusUnsupported": "Tak didukung",
+    "summaryEmpty": "Belum ada foto",
+    "summaryReady": "{n} foto · {t} tag",
+    "summaryGps": "GPS terdeteksi",
+    "summaryClean": "{n} foto · Semua bersih",
+    "privacyLocal": "100% lokal · Tanpa unggah",
+    "catGps": "Lokasi / GPS",
+    "catCamera": "Kamera & lensa",
+    "catDate": "Tanggal & pemilik",
+    "catOther": "Blok lain",
+    "noTags": "Tidak ada metadata ditemukan.",
+    "verifiedClean": "Terverifikasi: 0 tag tersisa",
+    "savedBytes": "{before} → {after} ({delta} dihapus)",
+    "orientationWarn": "Tag orientasi ({o}) ditemukan. Periksa rotasi setelah dihapus.",
+    "unsupportedHint": "Mendukung JPEG, PNG, dan WebP.",
+    "strippedToast": "Metadata dihapus dari {n} foto",
+    "zipToast": "ZIP siap ({n} foto)",
+    "downloadedToast": "Unduhan dimulai",
+    "sampleLoaded": "Contoh dimuat",
+    "addedToast": "{n} foto ditambahkan",
+    "unsupportedToast": "{n} berkas dilewati",
+    "errorToast": "Berkas tidak terbaca",
+    "prefTitle": "Preferensi",
+    "keepIcc": "Simpan profil warna ICC",
+    "suffixLabel": "Nama berkas",
+    "suffixClean": "Tambah -clean",
+    "suffixKeep": "Nama asli",
+    "shareTool": "Bagikan alat",
+    "shareCopied": "Tautan disalin",
+    "shareText": "Penghapus EXIF — hapus GPS dan metadata kamera secara lokal tanpa unggah.",
+    "guideTitle": "Privasi & batas",
+    "guideLocal": "Semua diproses **secara lokal**, tanpa **unggah** atau kompresi ulang.",
+    "guideGps": "Koordinat **GPS** hanya ditampilkan sebagai teks.",
+    "guideFormats": "Mendukung **JPEG**, **PNG**, dan **WebP** tanpa kehilangan kualitas.",
+    "guideOrient": "Periksa rotasi untuk foto dengan **orientasi EXIF (2–8)**.",
+    "moreApps": "Aplikasi TaiOne lainnya ↗",
+    "moreAppsAria": "Aplikasi TaiOne lainnya (tab baru)",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk **Bagikan** → **Tambah ke Layar Utama** → **Tambah**.",
+    "installAndroid": "Di Chrome, buka **⋮** lalu pilih **Instal** atau **Tambahkan ke layar utama**.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "queueTitle": "Foto",
+    "runtimeError": "Terjadi kesalahan. Muat ulang halaman."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appName": "Xóa dữ liệu EXIF",
+    "beta": "Beta",
+    "dropTitle": "Thả ảnh vào đây hoặc chọn",
+    "dropHint": "JPEG, PNG, WebP · Không giảm chất lượng",
+    "browse": "Chọn ảnh",
+    "addSample": "Tải mẫu",
+    "stripAll": "Xóa siêu dữ liệu",
+    "stripOne": "Xóa siêu dữ liệu",
+    "downloadClean": "Tải ảnh sạch",
+    "downloadZip": "Tải tất cả (ZIP)",
+    "downloadOne": "Tải xuống",
+    "clearQueue": "Xóa danh sách",
+    "removeItem": "Bỏ",
+    "undo": "Hoàn tác",
+    "clearedToast": "Đã xóa danh sách",
+    "sampleBadge": "Mẫu",
+    "statusDirty": "Có dữ liệu",
+    "statusGps": "Có GPS",
+    "statusClean": "Đã xóa",
+    "statusUnsupported": "Không hỗ trợ",
+    "summaryEmpty": "Chưa có ảnh",
+    "summaryReady": "{n} ảnh · {t} mục",
+    "summaryGps": "Phát hiện GPS",
+    "summaryClean": "{n} ảnh · Đã sạch",
+    "privacyLocal": "100% cục bộ · Không tải lên",
+    "catGps": "Vị trí / GPS",
+    "catCamera": "Máy ảnh & ống kính",
+    "catDate": "Ngày & tác giả",
+    "catOther": "Khối khác",
+    "noTags": "Không có siêu dữ liệu.",
+    "verifiedClean": "Đã xác minh: còn 0 mục",
+    "savedBytes": "{before} → {after} (bớt {delta})",
+    "orientationWarn": "Có thẻ xoay ({o}). Kiểm tra hướng ảnh sau khi xóa.",
+    "unsupportedHint": "Hỗ trợ JPEG, PNG và WebP.",
+    "strippedToast": "Đã xóa siêu dữ liệu {n} ảnh",
+    "zipToast": "ZIP sẵn sàng ({n} ảnh)",
+    "downloadedToast": "Đang tải xuống",
+    "sampleLoaded": "Đã tải ảnh mẫu",
+    "addedToast": "Đã thêm {n} ảnh",
+    "unsupportedToast": "Bỏ qua {n} tệp",
+    "errorToast": "Không đọc được tệp",
+    "prefTitle": "Tùy chọn",
+    "keepIcc": "Giữ cấu hình màu ICC",
+    "suffixLabel": "Tên tệp",
+    "suffixClean": "Thêm -clean",
+    "suffixKeep": "Giữ tên gốc",
+    "shareTool": "Chia sẻ công cụ",
+    "shareCopied": "Đã sao chép liên kết",
+    "shareText": "Xóa dữ liệu EXIF — xóa GPS và thông tin máy ảnh ngay trên trình duyệt, không tải lên.",
+    "guideTitle": "Quyền riêng tư",
+    "guideLocal": "Xử lý **cục bộ trên trình duyệt**, **không tải lên** hay nén lại.",
+    "guideGps": "Tọa độ **GPS** chỉ hiển thị dạng văn bản.",
+    "guideFormats": "Hỗ trợ **JPEG**, **PNG** và **WebP** nguyên gốc.",
+    "guideOrient": "Kiểm tra hướng ảnh nếu có **thẻ xoay EXIF (2–8)**.",
+    "moreApps": "Ứng dụng khác của TaiOne ↗",
+    "moreAppsAria": "Ứng dụng khác của TaiOne (thẻ mới)",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm **Chia sẻ** → **Thêm vào MH chính** → **Thêm**.",
+    "installAndroid": "Trong Chrome, mở **⋮** rồi chọn **Cài đặt** hoặc **Thêm vào màn hình chính**.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "queueTitle": "Danh sách ảnh",
+    "runtimeError": "Đã xảy ra lỗi. Hãy tải lại trang."
+  },
+  "th": {
+    "name": "ไทย",
+    "appName": "ตัวลบข้อมูล EXIF",
+    "beta": "Beta",
+    "dropTitle": "วางรูปภาพที่นี่หรือเลือกไฟล์",
+    "dropHint": "JPEG, PNG, WebP · ไม่เสียคุณภาพ",
+    "browse": "เลือกรูปภาพ",
+    "addSample": "โหลดตัวอย่าง",
+    "stripAll": "ลบข้อมูลเมตา",
+    "stripOne": "ลบข้อมูลเมตา",
+    "downloadClean": "ดาวน์โหลดรูป",
+    "downloadZip": "ดาวน์โหลดทั้งหมด (ZIP)",
+    "downloadOne": "ดาวน์โหลด",
+    "clearQueue": "ล้างรายการ",
+    "removeItem": "เอาออก",
+    "undo": "เลิกทำ",
+    "clearedToast": "ล้างรายการแล้ว",
+    "sampleBadge": "ตัวอย่าง",
+    "statusDirty": "มีข้อมูล",
+    "statusGps": "มี GPS",
+    "statusClean": "สะอาดแล้ว",
+    "statusUnsupported": "ไม่รองรับ",
+    "summaryEmpty": "ยังไม่มีรูปภาพ",
+    "summaryReady": "{n} รูป · {t} รายการ",
+    "summaryGps": "พบข้อมูล GPS",
+    "summaryClean": "{n} รูป · ลบหมดแล้ว",
+    "privacyLocal": "ประมวลผลในเครื่อง 100% · ไม่อัปโหลด",
+    "catGps": "ตำแหน่ง / GPS",
+    "catCamera": "กล้องและเลนส์",
+    "catDate": "วันที่และเจ้าของ",
+    "catOther": "บล็อกอื่น",
+    "noTags": "ไม่พบข้อมูลเมตา",
+    "verifiedClean": "ตรวจสอบแล้ว: เหลือ 0 รายการ",
+    "savedBytes": "{before} → {after} (ลบ {delta})",
+    "orientationWarn": "พบแท็กการหมุน ({o}) โปรดตรวจมุมภาพหลังลบ",
+    "unsupportedHint": "รองรับ JPEG, PNG และ WebP",
+    "strippedToast": "ลบข้อมูลแล้ว {n} รูป",
+    "zipToast": "ZIP พร้อมแล้ว ({n} รูป)",
+    "downloadedToast": "เริ่มดาวน์โหลดแล้ว",
+    "sampleLoaded": "โหลดภาพตัวอย่างแล้ว",
+    "addedToast": "เพิ่ม {n} รูปแล้ว",
+    "unsupportedToast": "ข้าม {n} ไฟล์",
+    "errorToast": "ไม่สามารถอ่านไฟล์ได้",
+    "prefTitle": "การตั้งค่า",
+    "keepIcc": "เก็บโปรไฟล์สี ICC",
+    "suffixLabel": "ชื่อไฟล์",
+    "suffixClean": "เพิ่ม -clean",
+    "suffixKeep": "ใช้ชื่อเดิม",
+    "shareTool": "แชร์เครื่องมือนี้",
+    "shareCopied": "คัดลอกลิงก์แล้ว",
+    "shareText": "ตัวลบข้อมูล EXIF — ลบพิกัด GPS และข้อมูลกล้องในเบราว์เซอร์โดยไม่อัปโหลด",
+    "guideTitle": "ความเป็นส่วนตัว",
+    "guideLocal": "ทุกอย่างทำงาน**ในเครื่อง**ของคุณ **ไม่อัปโหลด**และไม่บีบอัดซ้ำ",
+    "guideGps": "พิกัด **GPS** แสดงเป็นข้อความเท่านั้น",
+    "guideFormats": "รองรับ **JPEG**, **PNG** และ **WebP** แบบไม่เสียคุณภาพ",
+    "guideOrient": "ตรวจการหมุนหากมี **แท็ก EXIF (2–8)**",
+    "moreApps": "แอปอื่นของ TaiOne ↗",
+    "moreAppsAria": "แอปอื่นของ TaiOne (เปิดแท็บใหม่)",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะ**แชร์** → **เพิ่มไปยังหน้าจอโฮม** → **เพิ่ม**",
+    "installAndroid": "ใน Chrome เปิด **⋮** แล้วเลือก**ติดตั้ง**หรือ**เพิ่มลงในหน้าจอหลัก**",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "queueTitle": "รายการรูปภาพ",
+    "runtimeError": "เกิดข้อผิดพลาด โปรดโหลดหน้าใหม่"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure-JS lossless image metadata parser, stripper, sample injector, and STORE ZIP packager.
+// Zero DOM / network / external dependencies. Safe for browsers, Web Workers, and Node.js.
+(function (root) {
+  const MAX_IFD_ENTRIES = 256;
+  const MAX_STRING_LEN = 240;
+
+  const textDecoderUtf8 = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8', { fatal: false }) : null;
+  const textDecoderLatin1 = typeof TextDecoder !== 'undefined' ? new TextDecoder('latin1') : null;
+  const textEncoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+
+  function decodeUtf8(bytes) {
+    if (textDecoderUtf8) return textDecoderUtf8.decode(bytes);
+    let s = '';
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return s;
+  }
+
+  function decodeLatin1(bytes) {
+    if (textDecoderLatin1) return textDecoderLatin1.decode(bytes);
+    let s = '';
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return s;
+  }
+
+  function encodeUtf8(str) {
+    if (textEncoder) return textEncoder.encode(str);
+    const out = [];
+    for (let i = 0; i < str.length; i++) {
+      let c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
+        const c2 = str.charCodeAt(++i);
+        const cp = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));
+        out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+      } else {
+        out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  function cleanText(raw) {
+    return String(raw ?? '')
+      .replace(/\0+/g, '')
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, MAX_STRING_LEN);
+  }
+
+  function startsWithAscii(bytes, offset, str) {
+    if (offset < 0 || offset + str.length > bytes.length) return false;
+    for (let i = 0; i < str.length; i++) {
+      if (bytes[offset + i] !== str.charCodeAt(i)) return false;
+    }
+    return true;
+  }
+
+  function readAscii(bytes, offset, len) {
+    const end = Math.min(bytes.length, offset + len);
+    let s = '';
+    for (let i = offset; i < end; i++) {
+      if (bytes[i] === 0) break;
+      s += String.fromCharCode(bytes[i]);
+    }
+    return cleanText(s);
+  }
+
+  function readU16BE(b, o) { return (b[o] << 8) | b[o + 1]; }
+  function readU32BE(b, o) { return ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0; }
+  function readU16LE(b, o) { return b[o] | (b[o + 1] << 8); }
+  function readU32LE(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+  function readI32LE(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) | 0; }
+  function readI32BE(b, o) { return ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) | 0; }
+
+  function writeU16BE(b, o, v) { b[o] = (v >>> 8) & 0xff; b[o + 1] = v & 0xff; }
+  function writeU32BE(b, o, v) { b[o] = (v >>> 24) & 0xff; b[o + 1] = (v >>> 16) & 0xff; b[o + 2] = (v >>> 8) & 0xff; b[o + 3] = v & 0xff; }
+  function writeU16LE(b, o, v) { b[o] = v & 0xff; b[o + 1] = (v >>> 8) & 0xff; }
+  function writeU32LE(b, o, v) { b[o] = v & 0xff; b[o + 1] = (v >>> 8) & 0xff; b[o + 2] = (v >>> 16) & 0xff; b[o + 3] = (v >>> 24) & 0xff; }
+
+  function concatBytes(chunks) {
+    let total = 0;
+    for (let i = 0; i < chunks.length; i++) total += chunks[i].length;
+    const out = new Uint8Array(total);
+    let pos = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      out.set(chunks[i], pos);
+      pos += chunks[i].length;
+    }
+    return out;
+  }
+
+  // IEEE 802.3 CRC-32 (used by ZIP and PNG sanity)
+  const CRC_TABLE = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    CRC_TABLE[i] = c >>> 0;
+  }
+  function crc32(bytes, start = 0, len = bytes.length - start) {
+    let c = 0xffffffff;
+    const end = start + len;
+    for (let i = start; i < end; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  // EXIF tag definitions (grouped for clear privacy display)
+  const IFD0_TAGS = {
+    0x010e: { name: 'ImageDescription', cat: 'date' },
+    0x010f: { name: 'Make', cat: 'camera' },
+    0x0110: { name: 'Model', cat: 'camera' },
+    0x0112: { name: 'Orientation', cat: 'other' },
+    0x0131: { name: 'Software', cat: 'camera' },
+    0x0132: { name: 'ModifyDate', cat: 'date' },
+    0x013b: { name: 'Artist', cat: 'date' },
+    0x8298: { name: 'Copyright', cat: 'date' },
+    0x013e: { name: 'WhitePoint', cat: 'other' },
+    0xa431: { name: 'BodySerialNumber', cat: 'camera' },
+    0xc614: { name: 'UniqueCameraModel', cat: 'camera' },
+    0xc62f: { name: 'CameraSerialNumber', cat: 'camera' },
+    0x8769: { name: '__ExifIFD', cat: 'internal' },
+    0x8825: { name: '__GPSIFD', cat: 'internal' }
+  };
+
+  const EXIF_TAGS = {
+    0x829a: { name: 'ExposureTime', cat: 'camera' },
+    0x829d: { name: 'FNumber', cat: 'camera' },
+    0x8827: { name: 'ISO', cat: 'camera' },
+    0x9003: { name: 'DateTimeOriginal', cat: 'date' },
+    0x9004: { name: 'CreateDate', cat: 'date' },
+    0x9010: { name: 'OffsetTime', cat: 'date' },
+    0x9011: { name: 'OffsetTimeOriginal', cat: 'date' },
+    0x9204: { name: 'ExposureBias', cat: 'camera' },
+    0x9209: { name: 'Flash', cat: 'camera' },
+    0x920a: { name: 'FocalLength', cat: 'camera' },
+    0x9286: { name: 'UserComment', cat: 'date' },
+    0xa001: { name: 'ColorSpace', cat: 'other' },
+    0xa403: { name: 'WhiteBalance', cat: 'camera' },
+    0xa405: { name: 'FocalLength35mm', cat: 'camera' },
+    0xa420: { name: 'ImageUniqueID', cat: 'other' },
+    0xa430: { name: 'CameraOwnerName', cat: 'date' },
+    0xa431: { name: 'BodySerialNumber', cat: 'camera' },
+    0xa433: { name: 'LensMake', cat: 'camera' },
+    0xa434: { name: 'LensModel', cat: 'camera' },
+    0xa435: { name: 'LensSerialNumber', cat: 'camera' }
+  };
+
+  const ORIENTATION_LABELS = {
+    1: '1 (Normal)',
+    2: '2 (Mirror horizontal)',
+    3: '3 (Rotate 180°)',
+    4: '4 (Mirror vertical)',
+    5: '5 (Mirror horizontal + 270° CW)',
+    6: '6 (Rotate 90° CW)',
+    7: '7 (Mirror horizontal + 90° CW)',
+    8: '8 (Rotate 270° CW)'
+  };
+
+  const TYPE_SIZES = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8 };
+
+  function rationalNum(n, d) {
+    if (!Number.isFinite(n) || !Number.isFinite(d) || d === 0) return null;
+    return n / d;
+  }
+
+  function formatDMS(dms, ref) {
+    if (!Array.isArray(dms) || dms.length !== 3) return null;
+    if (dms.some(v => v === null || !Number.isFinite(v))) return null;
+    const deg = dms[0], min = dms[1], sec = dms[2];
+    let dec = deg + min / 60 + sec / 3600;
+    if (!Number.isFinite(dec)) return null;
+    if (ref === 'S' || ref === 'W') dec = -dec;
+    const dInt = Math.floor(Math.abs(dec));
+    const mFull = (Math.abs(dec) - dInt) * 60;
+    const mInt = Math.floor(mFull);
+    const sVal = (mFull - mInt) * 60;
+    const r = ref || (dec >= 0 ? '' : '-');
+    return {
+      decimal: dec,
+      text: `${dec.toFixed(6)}° (${dInt}° ${mInt}' ${sVal.toFixed(1)}" ${r})`.replace(/\s+\)/, ')')
+    };
+  }
+
+  function decodeUserComment(bytes) {
+    if (!bytes || bytes.length === 0) return '';
+    if (bytes.length >= 8) {
+      if (startsWithAscii(bytes, 0, 'ASCII')) return cleanText(decodeLatin1(bytes.subarray(8)));
+      if (startsWithAscii(bytes, 0, 'UNICODE')) {
+        const payload = bytes.subarray(8);
+        try {
+          if (typeof TextDecoder !== 'undefined') {
+            return cleanText(new TextDecoder('utf-16le').decode(payload));
+          }
+        } catch { /* fallthrough */ }
+        return cleanText(decodeUtf8(payload));
+      }
+      if (startsWithAscii(bytes, 0, 'JIS')) return cleanText(decodeUtf8(bytes.subarray(8)));
+    }
+    return cleanText(decodeUtf8(bytes));
+  }
+
+  function parseTiff(tiffBytes, result) {
+    if (tiffBytes.length < 8) return;
+    const le = tiffBytes[0] === 0x49 && tiffBytes[1] === 0x49;
+    const be = tiffBytes[0] === 0x4d && tiffBytes[1] === 0x4d;
+    if (!le && !be) return;
+    const u16 = o => (o >= 0 && o + 2 <= tiffBytes.length) ? (le ? readU16LE(tiffBytes, o) : readU16BE(tiffBytes, o)) : 0;
+    const u32 = o => (o >= 0 && o + 4 <= tiffBytes.length) ? (le ? readU32LE(tiffBytes, o) : readU32BE(tiffBytes, o)) : 0;
+    const i32 = o => (o >= 0 && o + 4 <= tiffBytes.length) ? (le ? readI32LE(tiffBytes, o) : readI32BE(tiffBytes, o)) : 0;
+    if (u16(2) !== 0x002a) return;
+
+    const visited = new Set();
+    const gpsRaw = {};
+
+    function readValue(type, count, valueOffset) {
+      const unit = TYPE_SIZES[type];
+      if (!unit || count <= 0 || count > 4096) return null;
+      const byteLen = unit * count;
+      const dataOff = byteLen <= 4 ? valueOffset : u32(valueOffset);
+      if (dataOff < 0 || dataOff + byteLen > tiffBytes.length) return null;
+      if (type === 2) return readAscii(tiffBytes, dataOff, byteLen);
+      if (type === 7) return tiffBytes.subarray(dataOff, dataOff + byteLen);
+      if (type === 3) {
+        const arr = [];
+        for (let i = 0; i < count; i++) arr.push(u16(dataOff + i * 2));
+        return count === 1 ? arr[0] : arr;
+      }
+      if (type === 4) {
+        const arr = [];
+        for (let i = 0; i < count; i++) arr.push(u32(dataOff + i * 4));
+        return count === 1 ? arr[0] : arr;
+      }
+      if (type === 5) {
+        const arr = [];
+        for (let i = 0; i < count; i++) arr.push(rationalNum(u32(dataOff + i * 8), u32(dataOff + i * 8 + 4)));
+        return count === 1 ? arr[0] : arr;
+      }
+      if (type === 10) {
+        const arr = [];
+        for (let i = 0; i < count; i++) arr.push(rationalNum(i32(dataOff + i * 8), i32(dataOff + i * 8 + 4)));
+        return count === 1 ? arr[0] : arr;
+      }
+      if (type === 1) {
+        const arr = [];
+        for (let i = 0; i < count; i++) arr.push(tiffBytes[dataOff + i]);
+        return count === 1 ? arr[0] : arr;
+      }
+      return null;
+    }
+
+    function formatTag(tagId, value) {
+      if (value === null || value === undefined || value === '') return null;
+      if (tagId === 0x0112 && typeof value === 'number') {
+        result.orientation = value;
+        return ORIENTATION_LABELS[value] || String(value);
+      }
+      if (tagId === 0x829a && typeof value === 'number' && value > 0) {
+        return value < 1 ? `1/${Math.round(1 / value)} s` : `${value.toFixed(value % 1 ? 1 : 0)} s`;
+      }
+      if (tagId === 0x829d && typeof value === 'number' && value > 0) {
+        return `f/${Number(value.toFixed(1))}`;
+      }
+      if (tagId === 0x8827) {
+        const iso = Array.isArray(value) ? value[0] : value;
+        return iso ? `ISO ${iso}` : null;
+      }
+      if (tagId === 0x920a && typeof value === 'number' && value > 0) {
+        return `${Number(value.toFixed(1))} mm`;
+      }
+      if (tagId === 0xa405 && typeof value === 'number' && value > 0) {
+        return `${value} mm`;
+      }
+      if (tagId === 0x9204 && typeof value === 'number') {
+        return `${value > 0 ? '+' : ''}${Number(value.toFixed(2))} EV`;
+      }
+      if (tagId === 0x9209 && typeof value === 'number') {
+        return (value & 1) ? 'Fired' : 'Did not fire';
+      }
+      if (tagId === 0xa001 && typeof value === 'number') {
+        return value === 1 ? 'sRGB' : value === 65535 ? 'Uncalibrated' : String(value);
+      }
+      if (tagId === 0xa403 && typeof value === 'number') {
+        return value === 0 ? 'Auto' : 'Manual';
+      }
+      if (tagId === 0x9286 && value instanceof Uint8Array) {
+        return decodeUserComment(value);
+      }
+      if (value instanceof Uint8Array) return `${value.length} bytes`;
+      if (Array.isArray(value)) return value.filter(v => v !== null).join(', ');
+      return cleanText(value);
+    }
+
+    function walkIfd(offset, map, isGps) {
+      if (!offset || offset + 2 > tiffBytes.length || visited.has(offset)) return;
+      visited.add(offset);
+      const count = Math.min(u16(offset), MAX_IFD_ENTRIES);
+      for (let i = 0; i < count; i++) {
+        const entryOff = offset + 2 + i * 12;
+        if (entryOff + 12 > tiffBytes.length) break;
+        const tag = u16(entryOff);
+        const type = u16(entryOff + 2);
+        const cnt = u32(entryOff + 4);
+        const valOff = entryOff + 8;
+
+        if (isGps) {
+          if (tag === 0x0001) gpsRaw.latRef = readValue(type, cnt, valOff);
+          else if (tag === 0x0002) gpsRaw.lat = readValue(type, cnt, valOff);
+          else if (tag === 0x0003) gpsRaw.lonRef = readValue(type, cnt, valOff);
+          else if (tag === 0x0004) gpsRaw.lon = readValue(type, cnt, valOff);
+          else if (tag === 0x0005) gpsRaw.altRef = readValue(type, cnt, valOff);
+          else if (tag === 0x0006) gpsRaw.alt = readValue(type, cnt, valOff);
+          else if (tag === 0x0007) gpsRaw.time = readValue(type, cnt, valOff);
+          else if (tag === 0x001d) gpsRaw.date = readValue(type, cnt, valOff);
+          else if (tag === 0x000d) gpsRaw.speed = readValue(type, cnt, valOff);
+          continue;
+        }
+
+        const def = map[tag];
+        if (!def) continue;
+        if (def.name === '__ExifIFD') {
+          walkIfd(u32(valOff), EXIF_TAGS, false);
+          continue;
+        }
+        if (def.name === '__GPSIFD') {
+          walkIfd(u32(valOff), {}, true);
+          continue;
+        }
+        const val = readValue(type, cnt, valOff);
+        const formatted = formatTag(tag, val);
+        if (formatted) {
+          result.tags.push({ category: def.cat, key: def.name, value: formatted });
+        }
+      }
+    }
+
+    const firstIfd = u32(4);
+    walkIfd(firstIfd, IFD0_TAGS, false);
+
+    // Emit readable GPS summary if present
+    if (Array.isArray(gpsRaw.lat) && Array.isArray(gpsRaw.lon)) {
+      const lat = formatDMS(gpsRaw.lat, typeof gpsRaw.latRef === 'string' ? gpsRaw.latRef.toUpperCase() : '');
+      const lon = formatDMS(gpsRaw.lon, typeof gpsRaw.lonRef === 'string' ? gpsRaw.lonRef.toUpperCase() : '');
+      if (lat && lon) {
+        result.hasGps = true;
+        result.gps = { lat: lat.decimal, lon: lon.decimal };
+        result.tags.push({ category: 'gps', key: 'GPSLatitude', value: lat.text });
+        result.tags.push({ category: 'gps', key: 'GPSLongitude', value: lon.text });
+      }
+    }
+    if (typeof gpsRaw.alt === 'number' && Number.isFinite(gpsRaw.alt)) {
+      const altSign = gpsRaw.altRef === 1 ? -1 : 1;
+      result.hasGps = true;
+      result.tags.push({ category: 'gps', key: 'GPSAltitude', value: `${(gpsRaw.alt * altSign).toFixed(1)} m` });
+    }
+    if (typeof gpsRaw.date === 'string' && gpsRaw.date.trim()) {
+      result.hasGps = true;
+      result.tags.push({ category: 'gps', key: 'GPSDateStamp', value: cleanText(gpsRaw.date) });
+    }
+    if (Array.isArray(gpsRaw.time) && gpsRaw.time.length === 3 && gpsRaw.time.every(n => typeof n === 'number')) {
+      const pad = n => String(Math.floor(Math.max(0, n))).padStart(2, '0');
+      result.hasGps = true;
+      result.tags.push({ category: 'gps', key: 'GPSTimeStamp', value: `${pad(gpsRaw.time[0])}:${pad(gpsRaw.time[1])}:${pad(gpsRaw.time[2])} UTC` });
+    }
+  }
+
+  // Safely extract common metadata fields from XMP XML without DOMParser or entity expansion.
+  function parseXmp(xmlText, result) {
+    const patterns = [
+      ['XMP CreatorTool', /xmp:CreatorTool=["']([^"']{1,160})["']|<xmp:CreatorTool>([^<]{1,160})<\/xmp:CreatorTool>/i, 'camera'],
+      ['XMP CreateDate', /xmp:CreateDate=["']([^"']{1,80})["']|<xmp:CreateDate>([^<]{1,80})<\/xmp:CreateDate>/i, 'date'],
+      ['XMP Artist', /<dc:creator>[\s\S]*?<rdf:li[^>]*>([^<]{1,120})<\/rdf:li>/i, 'date'],
+      ['XMP Title', /<dc:title>[\s\S]*?<rdf:li[^>]*>([^<]{1,160})<\/rdf:li>/i, 'date'],
+      ['XMP Rights', /<dc:rights>[\s\S]*?<rdf:li[^>]*>([^<]{1,160})<\/rdf:li>/i, 'date'],
+      ['XMP City', /photoshop:City=["']([^"']{1,80})["']|<photoshop:City>([^<]{1,80})<\/photoshop:City>/i, 'gps'],
+      ['XMP Country', /photoshop:Country=["']([^"']{1,80})["']|<photoshop:Country>([^<]{1,80})<\/photoshop:Country>/i, 'gps'],
+      ['XMP GPS', /exif:GPSLatitude=["']([^"']{1,80})["']/i, 'gps'],
+      ['XMP Software', /tiff:Software=["']([^"']{1,120})["']/i, 'camera']
+    ];
+    let matched = 0;
+    for (const [label, re, cat] of patterns) {
+      const m = re.exec(xmlText);
+      const val = cleanText(m?.[1] || m?.[2] || '');
+      if (val) {
+        if (cat === 'gps') result.hasGps = true;
+        result.tags.push({ category: cat, key: label, value: val });
+        matched++;
+      }
+    }
+    if (matched === 0) {
+      result.tags.push({ category: 'other', key: 'XMP Packet', value: `${xmlText.length} bytes` });
+    }
+  }
+
+  function detectFormat(bytes) {
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpeg';
+    if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+        bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return 'png';
+    if (bytes.length >= 12 && startsWithAscii(bytes, 0, 'RIFF') && startsWithAscii(bytes, 8, 'WEBP')) return 'webp';
+    return 'unsupported';
+  }
+
+  function parseJpeg(bytes, result) {
+    result.format = 'JPEG';
+    const len = bytes.length;
+    let pos = 2; // skip SOI
+    let foundSos = false;
+
+    while (pos < len) {
+      if (bytes[pos] !== 0xff) break;
+      while (pos < len && bytes[pos] === 0xff) pos++;
+      if (pos >= len) break;
+      const marker = bytes[pos++];
+      if (marker === 0xd9) break; // EOI
+      if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+      if (pos + 2 > len) break;
+      const segLen = readU16BE(bytes, pos);
+      if (segLen < 2 || pos + segLen > len) break;
+      const dataStart = pos + 2;
+      const dataEnd = pos + segLen;
+      const data = bytes.subarray(dataStart, dataEnd);
+
+      if (marker === 0xda) { // SOS - image scan begins
+        foundSos = true;
+        pos = dataEnd;
+        break;
+      }
+
+      // Extract dimensions from SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15
+      if (!result.width && marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        if (data.length >= 5) {
+          result.height = readU16BE(data, 1);
+          result.width = readU16BE(data, 3);
+        }
+      }
+
+      if (marker === 0xe1) { // APP1
+        if (startsWithAscii(data, 0, 'Exif\0\0')) {
+          result.blocks.push({ name: 'APP1 EXIF', bytes: segLen + 2, kind: 'exif' });
+          parseTiff(data.subarray(6), result);
+        } else if (startsWithAscii(data, 0, 'http://ns.adobe.com/xap/1.0/\0')) {
+          result.blocks.push({ name: 'APP1 XMP', bytes: segLen + 2, kind: 'xmp' });
+          parseXmp(decodeUtf8(data.subarray(29)), result);
+        } else if (startsWithAscii(data, 0, 'http://ns.adobe.com/xmp/extension/\0')) {
+          result.blocks.push({ name: 'APP1 Extended XMP', bytes: segLen + 2, kind: 'xmp' });
+          result.tags.push({ category: 'other', key: 'Extended XMP', value: `${data.length} bytes` });
+        } else {
+          result.blocks.push({ name: 'APP1', bytes: segLen + 2, kind: 'other' });
+          result.tags.push({ category: 'other', key: 'APP1 Segment', value: `${data.length} bytes` });
+        }
+      } else if (marker === 0xe2) { // APP2 (ICC_PROFILE / MPF / FPXR)
+        if (startsWithAscii(data, 0, 'ICC_PROFILE\0')) {
+          result.hasIcc = true;
+          result.blocks.push({ name: 'APP2 ICC Profile', bytes: segLen + 2, kind: 'icc' });
+          result.tags.push({ category: 'other', key: 'ICC Color Profile', value: `${data.length} bytes` });
+        } else {
+          const hdr = readAscii(data, 0, 16) || 'APP2';
+          result.blocks.push({ name: `APP2 ${hdr}`, bytes: segLen + 2, kind: 'other' });
+          result.tags.push({ category: 'other', key: `APP2 (${hdr})`, value: `${data.length} bytes` });
+        }
+      } else if (marker === 0xed) { // APP13 (Photoshop / IPTC)
+        result.blocks.push({ name: 'APP13 IPTC / Photoshop', bytes: segLen + 2, kind: 'iptc' });
+        result.tags.push({ category: 'other', key: 'IPTC / Photoshop IRB', value: `${data.length} bytes` });
+      } else if (marker >= 0xe3 && marker <= 0xef && marker !== 0xee) {
+        // APP3..APP12, APP15 (keep APP0 JFIF & APP14 Adobe)
+        result.blocks.push({ name: `APP${marker - 0xe0}`, bytes: segLen + 2, kind: 'other' });
+        result.tags.push({ category: 'other', key: `APP${marker - 0xe0} Segment`, value: `${data.length} bytes` });
+      } else if (marker === 0xfe) { // COM
+        const comment = cleanText(decodeUtf8(data));
+        result.blocks.push({ name: 'COM Comment', bytes: segLen + 2, kind: 'comment' });
+        result.tags.push({ category: 'date', key: 'JPEG Comment', value: comment || `${data.length} bytes` });
+      }
+      pos = dataEnd;
+    }
+
+    // Check trailing bytes after true EOI (e.g. appended Motion Photo or hidden blobs)
+    if (foundSos) {
+      const eoiEnd = findJpegEoiEnd(bytes, pos);
+      if (eoiEnd > 0 && eoiEnd < len) {
+        const trailing = len - eoiEnd;
+        result.blocks.push({ name: 'Trailing Data', bytes: trailing, kind: 'trailing' });
+        result.tags.push({ category: 'other', key: 'Trailing Data (after EOI)', value: `${trailing} bytes` });
+      }
+    }
+  }
+
+  // Advance past entropy-coded scan data (handling progressive multi-scan JPEGs safely).
+  // Returns index immediately after final EOI (0xFFD9), or bytes.length if no EOI found.
+  function findJpegEoiEnd(bytes, scanStart) {
+    const len = bytes.length;
+    let p = scanStart;
+    while (p < len - 1) {
+      if (bytes[p] !== 0xff) { p++; continue; }
+      let mPos = p + 1;
+      while (mPos < len && bytes[mPos] === 0xff) mPos++;
+      if (mPos >= len) return len;
+      const marker = bytes[mPos];
+      if (marker === 0x00 || (marker >= 0xd0 && marker <= 0xd7)) {
+        p = mPos + 1; // byte stuffing or restart marker
+        continue;
+      }
+      if (marker === 0xd9) {
+        return mPos + 1; // true EOI end
+      }
+      if (marker === 0x01) {
+        p = mPos + 1;
+        continue;
+      }
+      // Length-prefixed marker inside progressive JPEG (e.g. DHT, DQT, DRI, next SOS)
+      if (mPos + 2 >= len) return len;
+      const segLen = readU16BE(bytes, mPos + 1);
+      if (segLen < 2 || mPos + 1 + segLen > len) return len;
+      p = mPos + 1 + segLen;
+    }
+    return len;
+  }
+
+  function stripJpeg(bytes, options = {}) {
+    const keepIcc = Boolean(options.keepIcc);
+    const len = bytes.length;
+    const chunks = [bytes.subarray(0, 2)]; // SOI
+    let pos = 2;
+
+    while (pos < len) {
+      if (bytes[pos] !== 0xff) {
+        chunks.push(bytes.subarray(pos));
+        break;
+      }
+      const markerStart = pos;
+      while (pos < len && bytes[pos] === 0xff) pos++;
+      if (pos >= len) break;
+      const marker = bytes[pos++];
+
+      if (marker === 0xd9) {
+        chunks.push(new Uint8Array([0xff, 0xd9]));
+        break;
+      }
+      if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+        chunks.push(bytes.subarray(markerStart, pos));
+        continue;
+      }
+      if (pos + 2 > len) break;
+      const segLen = readU16BE(bytes, pos);
+      if (segLen < 2 || pos + segLen > len) {
+        chunks.push(bytes.subarray(markerStart));
+        break;
+      }
+      const segEnd = pos + segLen;
+      const data = bytes.subarray(pos + 2, segEnd);
+
+      if (marker === 0xda) {
+        // Keep SOS header + full entropy scan through true EOI; drop trailing bytes after EOI.
+        const eoiEnd = findJpegEoiEnd(bytes, segEnd);
+        chunks.push(bytes.subarray(markerStart, eoiEnd));
+        break;
+      }
+
+      const isApp = marker >= 0xe0 && marker <= 0xef;
+      const isComment = marker === 0xfe;
+      const isIcc = marker === 0xe2 && startsWithAscii(data, 0, 'ICC_PROFILE\0');
+      const keep =
+        marker === 0xe0 || // APP0 JFIF
+        marker === 0xee || // APP14 Adobe color transform (needed for CMYK/YCCK accuracy)
+        (isIcc && keepIcc) ||
+        (!isApp && !isComment);
+
+      if (keep) {
+        chunks.push(bytes.subarray(markerStart, segEnd));
+      }
+      pos = segEnd;
+    }
+
+    return concatBytes(chunks);
+  }
+
+  function parsePng(bytes, result) {
+    result.format = 'PNG';
+    let pos = 8;
+    const len = bytes.length;
+    const SAFE_CHUNKS = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'acTL', 'fcTL', 'fdAT', 'sRGB']);
+
+    while (pos + 12 <= len) {
+      const chunkLen = readU32BE(bytes, pos);
+      if (chunkLen > len - pos - 12) break;
+      const type = String.fromCharCode(bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]);
+      const data = bytes.subarray(pos + 8, pos + 8 + chunkLen);
+
+      if (type === 'IHDR' && data.length >= 8) {
+        result.width = readU32BE(data, 0);
+        result.height = readU32BE(data, 4);
+      } else if (!SAFE_CHUNKS.has(type)) {
+        if (type === 'eXIf') {
+          result.blocks.push({ name: 'PNG eXIf', bytes: chunkLen + 12, kind: 'exif' });
+          parseTiff(data, result);
+        } else if (type === 'iCCP') {
+          result.hasIcc = true;
+          result.blocks.push({ name: 'PNG iCCP', bytes: chunkLen + 12, kind: 'icc' });
+          const z = data.indexOf(0);
+          const name = z > 0 ? readAscii(data, 0, z) : 'ICC Profile';
+          result.tags.push({ category: 'other', key: 'ICC Color Profile', value: `${name} (${chunkLen} bytes)` });
+        } else if (type === 'tEXt') {
+          result.blocks.push({ name: 'PNG tEXt', bytes: chunkLen + 12, kind: 'text' });
+          const z = data.indexOf(0);
+          const key = z >= 0 ? readAscii(data, 0, z) : 'tEXt';
+          const val = z >= 0 ? cleanText(decodeLatin1(data.subarray(z + 1))) : '';
+          result.tags.push({ category: 'other', key: `Text: ${key || 'Unknown'}`, value: val || `${chunkLen} bytes` });
+        } else if (type === 'iTXt') {
+          result.blocks.push({ name: 'PNG iTXt', bytes: chunkLen + 12, kind: 'xmp' });
+          const z = data.indexOf(0);
+          const key = z >= 0 ? readAscii(data, 0, z) : 'iTXt';
+          let valueText = '';
+          if (z >= 0 && z + 3 < data.length) {
+            const compFlag = data[z + 1];
+            const z2 = data.indexOf(0, z + 3);
+            const z3 = z2 >= 0 ? data.indexOf(0, z2 + 1) : -1;
+            if (z3 >= 0 && compFlag === 0) {
+              const raw = decodeUtf8(data.subarray(z3 + 1));
+              if (key.includes('XML:com.adobe.xmp')) {
+                parseXmp(raw, result);
+                pos += 12 + chunkLen;
+                continue;
+              }
+              valueText = cleanText(raw);
+            }
+          }
+          result.tags.push({ category: 'other', key: `iTXt: ${key || 'Unknown'}`, value: valueText || `${chunkLen} bytes` });
+        } else if (type === 'zTXt') {
+          result.blocks.push({ name: 'PNG zTXt', bytes: chunkLen + 12, kind: 'text' });
+          const z = data.indexOf(0);
+          const key = z >= 0 ? readAscii(data, 0, z) : 'zTXt';
+          result.tags.push({ category: 'other', key: `Compressed Text: ${key}`, value: `${chunkLen} bytes` });
+        } else if (type === 'tIME' && data.length === 7) {
+          result.blocks.push({ name: 'PNG tIME', bytes: chunkLen + 12, kind: 'date' });
+          const y = readU16BE(data, 0);
+          const pad = n => String(n).padStart(2, '0');
+          const stamp = `${y}-${pad(data[2])}-${pad(data[3])} ${pad(data[4])}:${pad(data[5])}:${pad(data[6])} UTC`;
+          result.tags.push({ category: 'date', key: 'PNG ModifyTime', value: stamp });
+        } else {
+          result.blocks.push({ name: `PNG ${type}`, bytes: chunkLen + 12, kind: 'other' });
+          result.tags.push({ category: 'other', key: `Chunk ${type}`, value: `${chunkLen} bytes` });
+        }
+      }
+      pos += 12 + chunkLen;
+      if (type === 'IEND') break;
+    }
+
+    if (pos < len) {
+      result.blocks.push({ name: 'Trailing Data', bytes: len - pos, kind: 'trailing' });
+      result.tags.push({ category: 'other', key: 'Trailing Data (after IEND)', value: `${len - pos} bytes` });
+    }
+  }
+
+  function stripPng(bytes, options = {}) {
+    const keepIcc = Boolean(options.keepIcc);
+    const SAFE_CHUNKS = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'acTL', 'fcTL', 'fdAT', 'sRGB']);
+    if (keepIcc) SAFE_CHUNKS.add('iCCP');
+    const chunks = [bytes.subarray(0, 8)]; // signature
+    let pos = 8;
+    const len = bytes.length;
+
+    while (pos + 12 <= len) {
+      const chunkLen = readU32BE(bytes, pos);
+      if (chunkLen > len - pos - 12) break;
+      const type = String.fromCharCode(bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]);
+      const next = pos + 12 + chunkLen;
+      if (SAFE_CHUNKS.has(type)) {
+        chunks.push(bytes.subarray(pos, next));
+      }
+      pos = next;
+      if (type === 'IEND') break;
+    }
+    return concatBytes(chunks);
+  }
+
+  function parseWebp(bytes, result) {
+    result.format = 'WebP';
+    const len = bytes.length;
+    let pos = 12; // skip RIFF + size + WEBP
+
+    while (pos + 8 <= len) {
+      const type = String.fromCharCode(bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]);
+      const chunkSize = readU32LE(bytes, pos + 4);
+      const dataStart = pos + 8;
+      const dataEnd = Math.min(len, dataStart + chunkSize);
+      const data = bytes.subarray(dataStart, dataEnd);
+      const padded = chunkSize + (chunkSize & 1);
+
+      if (type === 'VP8X' && data.length >= 10) {
+        result.width = 1 + (data[4] | (data[5] << 8) | (data[6] << 16));
+        result.height = 1 + (data[7] | (data[8] << 8) | (data[9] << 16));
+      } else if (type === 'VP8 ' && !result.width && data.length >= 10) {
+        if (data[3] === 0x9d && data[4] === 0x01 && data[5] === 0x2a) {
+          result.width = readU16LE(data, 6) & 0x3fff;
+          result.height = readU16LE(data, 8) & 0x3fff;
+        }
+      } else if (type === 'VP8L' && !result.width && data.length >= 5 && data[0] === 0x2f) {
+        const b1 = data[1], b2 = data[2], b3 = data[3], b4 = data[4];
+        result.width = 1 + (b1 | ((b2 & 0x3f) << 8));
+        result.height = 1 + (((b2 & 0xc0) >> 6) | (b3 << 2) | ((b4 & 0x0f) << 10));
+      } else if (type === 'EXIF') {
+        result.blocks.push({ name: 'WebP EXIF', bytes: 8 + padded, kind: 'exif' });
+        const tiff = startsWithAscii(data, 0, 'Exif\0\0') ? data.subarray(6) : data;
+        parseTiff(tiff, result);
+      } else if (type === 'XMP ') {
+        result.blocks.push({ name: 'WebP XMP', bytes: 8 + padded, kind: 'xmp' });
+        parseXmp(decodeUtf8(data), result);
+      } else if (type === 'ICCP') {
+        result.hasIcc = true;
+        result.blocks.push({ name: 'WebP ICCP', bytes: 8 + padded, kind: 'icc' });
+        result.tags.push({ category: 'other', key: 'ICC Color Profile', value: `${chunkSize} bytes` });
+      }
+      pos = dataStart + padded;
+    }
+  }
+
+  function stripWebp(bytes, options = {}) {
+    const keepIcc = Boolean(options.keepIcc);
+    const len = bytes.length;
+    const bodyChunks = [];
+    let pos = 12;
+
+    while (pos + 8 <= len) {
+      const type = String.fromCharCode(bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]);
+      const chunkSize = readU32LE(bytes, pos + 4);
+      const dataStart = pos + 8;
+      const padded = chunkSize + (chunkSize & 1);
+      const chunkEnd = Math.min(len, dataStart + padded);
+
+      const drop = type === 'EXIF' || type === 'XMP ' || (type === 'ICCP' && !keepIcc);
+      if (!drop) {
+        const copy = bytes.slice(pos, chunkEnd);
+        // Clear stripped feature flags in VP8X (bit 3: EXIF, bit 2: XMP, bit 5: ICCP)
+        if (type === 'VP8X' && copy.length >= 9) {
+          copy[8] &= ~0x08; // EXIF
+          copy[8] &= ~0x04; // XMP
+          if (!keepIcc) copy[8] &= ~0x20; // ICCP
+        }
+        bodyChunks.push(copy);
+      }
+      pos = dataStart + padded;
+    }
+
+    const body = concatBytes(bodyChunks);
+    const header = new Uint8Array(12);
+    header.set([0x52, 0x49, 0x46, 0x46], 0); // RIFF
+    writeU32LE(header, 4, body.length + 4);
+    header.set([0x57, 0x45, 0x42, 0x50], 8); // WEBP
+    return concatBytes([header, body]);
+  }
+
+  function inspectImage(input) {
+    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    const format = detectFormat(bytes);
+    const result = {
+      format: format.toUpperCase(),
+      supported: format !== 'unsupported',
+      size: bytes.length,
+      width: 0,
+      height: 0,
+      hasGps: false,
+      hasIcc: false,
+      orientation: 1,
+      gps: null,
+      blocks: [],
+      tags: []
+    };
+    if (format === 'jpeg') parseJpeg(bytes, result);
+    else if (format === 'png') parsePng(bytes, result);
+    else if (format === 'webp') parseWebp(bytes, result);
+    return result;
+  }
+
+  function stripImage(input, options = {}) {
+    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    const format = detectFormat(bytes);
+    if (format === 'jpeg') return stripJpeg(bytes, options);
+    if (format === 'png') return stripPng(bytes, options);
+    if (format === 'webp') return stripWebp(bytes, options);
+    throw new Error('Unsupported format');
+  }
+
+  // Build authentic APP1 EXIF, APP1 XMP, APP2 ICC stub, APP13 IPTC, and COM segments for the demo sample.
+  function buildSampleSegments() {
+    function buildTiff() {
+      const strs = [];
+      const dataParts = [];
+      let nextOffset = 0;
+
+      // Helper to assemble little-endian IFD table with external payloads
+      function encodeAscii(s) { return encodeUtf8(s + '\0'); }
+      function makeRationalU(num, den) {
+        const b = new Uint8Array(8);
+        writeU32LE(b, 0, num); writeU32LE(b, 4, den);
+        return b;
+      }
+      function makeDms(deg, min, secNum, secDen) {
+        return concatBytes([makeRationalU(deg, 1), makeRationalU(min, 1), makeRationalU(secNum, secDen)]);
+      }
+
+      function buildIfdEntries(entries, baseOffset) {
+        const tableSize = 2 + entries.length * 12 + 4;
+        const table = new Uint8Array(tableSize);
+        writeU16LE(table, 0, entries.length);
+        const extras = [];
+        let cursor = baseOffset + tableSize;
+        entries.forEach((e, idx) => {
+          const off = 2 + idx * 12;
+          writeU16LE(table, off, e.tag);
+          writeU16LE(table, off + 2, e.type);
+          writeU32LE(table, off + 4, e.count);
+          if (e.payload.length <= 4) {
+            table.set(e.payload, off + 8);
+          } else {
+            writeU32LE(table, off + 8, cursor);
+            extras.push(e.payload);
+            cursor += e.payload.length;
+            if (e.payload.length & 1) {
+              extras.push(new Uint8Array([0]));
+              cursor += 1;
+            }
+          }
+        });
+        return { bytes: concatBytes([table, ...extras]), end: cursor };
+      }
+
+      const ascii = (tag, text) => {
+        const p = encodeAscii(text);
+        return { tag, type: 2, count: p.length, payload: p };
+      };
+      const short1 = (tag, v) => {
+        const p = new Uint8Array(2);
+        writeU16LE(p, 0, v);
+        return { tag, type: 3, count: 1, payload: p };
+      };
+      const long1 = (tag, v) => {
+        const p = new Uint8Array(4);
+        writeU32LE(p, 0, v);
+        return { tag, type: 4, count: 1, payload: p };
+      };
+      const rat1 = (tag, n, d) => ({ tag, type: 5, count: 1, payload: makeRationalU(n, d) });
+
+      // Placeholder offsets will be computed in two passes.
+      const ifd0Count = 9; // Make, Model, Orientation, Software, DateTime, Artist, Copyright, ExifIFDPtr, GPSIFDPtr
+      const ifd0HeaderEnd = 8 + 2 + ifd0Count * 12 + 4;
+
+      const makeP = encodeAscii('Fujifilm');
+      const modelP = encodeAscii('X-T5');
+      const softP = encodeAscii('Ver.4.00');
+      const dtP = encodeAscii('2026:11:14 06:42:18');
+      const artP = encodeAscii('Sample Photographer');
+      const copyP = encodeAscii('Demo sample metadata (local)');
+      const pad2 = n => n + (n & 1);
+
+      const exifOffset = ifd0HeaderEnd + pad2(makeP.length) + pad2(modelP.length) + pad2(softP.length) +
+        pad2(dtP.length) + pad2(artP.length) + pad2(copyP.length);
+
+      const exifEntries = [
+        rat1(0x829a, 1, 500),     // ExposureTime 1/500
+        rat1(0x829d, 56, 10),     // FNumber f/5.6
+        short1(0x8827, 125),      // ISO 125
+        ascii(0x9003, '2026:11:14 06:42:18'),
+        ascii(0x9004, '2026:11:14 06:42:18'),
+        rat1(0x920a, 350, 10),    // FocalLength 35mm
+        short1(0xa001, 1),        // ColorSpace sRGB
+        ascii(0xa434, 'XF35mmF1.4 R')
+      ];
+      const exifBuilt = buildIfdEntries(exifEntries, exifOffset);
+      const gpsOffset = exifBuilt.end;
+
+      const gpsEntries = [
+        ascii(0x0001, 'N'),
+        { tag: 0x0002, type: 5, count: 3, payload: makeDms(25, 2, 10, 10) },
+        ascii(0x0003, 'E'),
+        { tag: 0x0004, type: 5, count: 3, payload: makeDms(121, 33, 520, 10) },
+        { tag: 0x0005, type: 1, count: 1, payload: new Uint8Array([0]) },
+        rat1(0x0006, 185, 10),
+        ascii(0x001d, '2026:11:14')
+      ];
+      const gpsBuilt = buildIfdEntries(gpsEntries, gpsOffset);
+
+      const ifd0Entries = [
+        ascii(0x010f, 'Fujifilm'),
+        ascii(0x0110, 'X-T5'),
+        short1(0x0112, 1),
+        ascii(0x0131, 'Ver.4.00'),
+        ascii(0x0132, '2026:11:14 06:42:18'),
+        ascii(0x013b, 'Sample Photographer'),
+        ascii(0x8298, 'Demo sample metadata (local)'),
+        long1(0x8769, exifOffset),
+        long1(0x8825, gpsOffset)
+      ];
+      const ifd0Built = buildIfdEntries(ifd0Entries, 8);
+
+      const header = new Uint8Array([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00]);
+      void strs; void dataParts; void nextOffset;
+      return concatBytes([header, ifd0Built.bytes, exifBuilt.bytes, gpsBuilt.bytes]);
+    }
+
+    function segment(markerByte, payload) {
+      const hdr = new Uint8Array(4);
+      hdr[0] = 0xff; hdr[1] = markerByte;
+      writeU16BE(hdr, 2, payload.length + 2);
+      return concatBytes([hdr, payload]);
+    }
+
+    const exifPayload = concatBytes([encodeUtf8('Exif\0\0'), buildTiff()]);
+    const xmpXml = '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>' +
+      '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+      '<rdf:Description xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" ' +
+      'xmp:CreatorTool="Sample Camera App 2.1" photoshop:City="Taipei" photoshop:Country="Taiwan"/>' +
+      '</rdf:RDF></x:xmpmeta><?xpacket end="w"?>';
+    const xmpPayload = concatBytes([encodeUtf8('http://ns.adobe.com/xap/1.0/\0'), encodeUtf8(xmpXml)]);
+    const iccPayload = concatBytes([encodeUtf8('ICC_PROFILE\0'), new Uint8Array([1, 1]), encodeUtf8('sRGB IEC61966-2.1 (demo)')]);
+    const iptcPayload = concatBytes([encodeUtf8('Photoshop 3.0\0'), encodeUtf8('8BIM'), new Uint8Array([0x04, 0x04, 0, 0, 0, 0, 0, 4, 0x64, 0x65, 0x6d, 0x6f])]);
+    const comPayload = encodeUtf8('Demo photo comment — generated locally to preview metadata removal');
+
+    return concatBytes([
+      segment(0xe1, exifPayload),
+      segment(0xe1, xmpPayload),
+      segment(0xe2, iccPayload),
+      segment(0xed, iptcPayload),
+      segment(0xfe, comPayload)
+    ]);
+  }
+
+  function injectSampleMetadata(jpegBytes) {
+    const bytes = jpegBytes instanceof Uint8Array ? jpegBytes : new Uint8Array(jpegBytes);
+    if (detectFormat(bytes) !== 'jpeg') return bytes;
+    // Insert right after SOI + optional APP0 JFIF segment
+    let insertAt = 2;
+    if (bytes.length > 6 && bytes[2] === 0xff && bytes[3] === 0xe0) {
+      const segLen = readU16BE(bytes, 4);
+      if (4 + segLen <= bytes.length) insertAt = 4 + segLen;
+    }
+    return concatBytes([bytes.subarray(0, insertAt), buildSampleSegments(), bytes.subarray(insertAt)]);
+  }
+
+  // Zero-dependency STORE ZIP packager with neutral 1980-01-01 timestamps (privacy-preserving).
+  function createZip(entries) {
+    const used = new Map();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    function uniqueName(rawName) {
+      const safe = String(rawName || 'photo').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
+      const count = used.get(safe) || 0;
+      used.set(safe, count + 1);
+      if (count === 0) return safe;
+      const dot = safe.lastIndexOf('.');
+      if (dot > 0) return `${safe.slice(0, dot)}-${count + 1}${safe.slice(dot)}`;
+      return `${safe}-${count + 1}`;
+    }
+
+    for (const entry of entries) {
+      const nameBytes = encodeUtf8(uniqueName(entry.name));
+      const data = entry.bytes instanceof Uint8Array ? entry.bytes : new Uint8Array(entry.bytes);
+      const sum = crc32(data);
+
+      // Local file header (30 bytes + name)
+      const lh = new Uint8Array(30 + nameBytes.length);
+      writeU32LE(lh, 0, 0x04034b50);
+      writeU16LE(lh, 4, 20);      // version needed
+      writeU16LE(lh, 6, 0x0800);  // UTF-8 filename flag
+      writeU16LE(lh, 8, 0);       // STORE (no compression)
+      writeU16LE(lh, 10, 0x0000); // 00:00:00
+      writeU16LE(lh, 12, 0x0021); // 1980-01-01 (neutral privacy date)
+      writeU32LE(lh, 14, sum);
+      writeU32LE(lh, 18, data.length);
+      writeU32LE(lh, 22, data.length);
+      writeU16LE(lh, 26, nameBytes.length);
+      writeU16LE(lh, 28, 0);
+      lh.set(nameBytes, 30);
+
+      localParts.push(lh, data);
+
+      // Central directory header (46 bytes + name)
+      const ch = new Uint8Array(46 + nameBytes.length);
+      writeU32LE(ch, 0, 0x02014b50);
+      writeU16LE(ch, 4, 20);
+      writeU16LE(ch, 6, 20);
+      writeU16LE(ch, 8, 0x0800);
+      writeU16LE(ch, 10, 0);
+      writeU16LE(ch, 12, 0x0000);
+      writeU16LE(ch, 14, 0x0021);
+      writeU32LE(ch, 16, sum);
+      writeU32LE(ch, 20, data.length);
+      writeU32LE(ch, 24, data.length);
+      writeU16LE(ch, 28, nameBytes.length);
+      writeU16LE(ch, 30, 0);
+      writeU16LE(ch, 32, 0);
+      writeU16LE(ch, 34, 0);
+      writeU16LE(ch, 36, 0);
+      writeU32LE(ch, 38, 0);
+      writeU32LE(ch, 42, offset);
+      ch.set(nameBytes, 46);
+
+      centralParts.push(ch);
+      offset += lh.length + data.length;
+    }
+
+    const central = concatBytes(centralParts);
+    const end = new Uint8Array(22);
+    writeU32LE(end, 0, 0x06054b50);
+    writeU16LE(end, 4, 0);
+    writeU16LE(end, 6, 0);
+    writeU16LE(end, 8, entries.length);
+    writeU16LE(end, 10, entries.length);
+    writeU32LE(end, 12, central.length);
+    writeU32LE(end, 16, offset);
+    writeU16LE(end, 20, 0);
+
+    return concatBytes([...localParts, central, end]);
+  }
+
+  const api = {
+    detectFormat,
+    inspectImage,
+    stripImage,
+    injectSampleMetadata,
+    createZip,
+    crc32
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.ExifEngine = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+'use strict';
+
+(() => {
+  const el = id => document.getElementById(id);
+  const STORAGE_KEY = 'exif-stripper.state';
+  const LANG_KEY = 'exif-stripper.language';
+  const SCHEMA_VERSION = 1;
+  const MAX_UNDO_MS = 5000;
+
+  // Global error escape hatch (never leave a silent broken screen).
+  window.addEventListener('error', () => {
+    try {
+      const t = messages[currentLang()] || messages.en;
+      showToast(t.runtimeError, 4500);
+    } catch {}
+  });
+  window.addEventListener('unhandledrejection', () => {
+    try {
+      const t = messages[currentLang()] || messages.en;
+      showToast(t.runtimeError, 4500);
+    } catch {}
+  });
+
+  // Safe browser storage persistence with schemaVersion and corrupt-JSON fallback.
+  function loadPrefs() {
+    const defaults = { schemaVersion: SCHEMA_VERSION, keepIcc: false, suffix: 'clean' };
+    try {
+      const raw = localStorage.getItem('archive:exif-stripper:v001:' + STORAGE_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return defaults;
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        keepIcc: Boolean(parsed.keepIcc),
+        suffix: parsed.suffix === 'keep' ? 'keep' : 'clean'
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem('archive:exif-stripper:v001:' + STORAGE_KEY, JSON.stringify({
+        schemaVersion: SCHEMA_VERSION,
+        keepIcc: prefs.keepIcc,
+        suffix: prefs.suffix
+      }));
+    } catch {}
+  }
+
+  const prefs = loadPrefs();
+  let langChoice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  try { langChoice ||= matchLanguage(localStorage.getItem('archive:exif-stripper:v001:' + LANG_KEY)); } catch {}
+
+  let items = []; // [{ id, name, mime, isSample, originalBytes, cleanBytes, info, cleanInfo, status, thumbUrl }]
+  let selectedId = null;
+  let nextItemId = 1;
+  let undoBatch = null;
+  let toastTimer = 0;
+  let primaryMode = 'strip'; // 'strip' | 'download' | 'download-zip'
+
+  // Exposed for site.js manual-update guard: never discard uncleaned user photos.
+  window.appHasUncleanUserPhotos = () =>
+    items.some(item => !item.isSample && item.status === 'dirty');
+
+  const languageSelect = el('language');
+  const helpDialog = el('helpDialog');
+  const toastEl = el('toast');
+  const toastTextEl = el('toastText');
+  const toastUndoBtn = el('toastUndo');
+
+  function currentLang() {
+    return langChoice || detectLanguage(navigator.languages, navigator.language);
+  }
+
+  function t(key, vars) {
+    const code = currentLang();
+    let str = (messages[code] && messages[code][key]) || messages.en[key] || key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        str = str.replaceAll('{' + k + '}', String(v));
+      }
+    }
+    return str;
+  }
+
+  function showToast(message, durationMs = 1800, undoAction = null) {
+    if (!toastEl || !toastTextEl) return;
+    clearTimeout(toastTimer);
+    toastTextEl.textContent = String(message ?? '');
+    if (undoAction) {
+      undoBatch = undoAction;
+      toastUndoBtn.hidden = false;
+      toastUndoBtn.textContent = t('undo');
+    } else {
+      undoBatch = null;
+      toastUndoBtn.hidden = true;
+    }
+    if (typeof toastEl.showPopover === 'function') {
+      try { if (toastEl.matches(':popover-open')) toastEl.hidePopover(); } catch {}
+      try { toastEl.showPopover(); } catch {}
+    }
+    toastEl.classList.add('show');
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('show');
+      if (typeof toastEl.hidePopover === 'function') {
+        try { if (toastEl.matches(':popover-open')) toastEl.hidePopover(); } catch {}
+      }
+      undoBatch = null;
+      toastUndoBtn.hidden = true;
+    }, durationMs);
+  }
+
+  toastUndoBtn.onclick = () => {
+    if (typeof undoBatch === 'function') {
+      const fn = undoBatch;
+      undoBatch = null;
+      clearTimeout(toastTimer);
+      toastEl.classList.remove('show');
+      if (typeof toastEl.hidePopover === 'function') {
+        try { if (toastEl.matches(':popover-open')) toastEl.hidePopover(); } catch {}
+      }
+      toastUndoBtn.hidden = true;
+      fn();
+    }
+  };
+
+  function formatBytes(n) {
+    if (!Number.isFinite(n) || n <= 0) return '0 B';
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function renderRichText(node, rawText) {
+    node.textContent = '';
+    const parts = String(rawText || '').split(/(\*\*[^*]+\*\*)/g);
+    for (const part of parts) {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        const strong = document.createElement('strong');
+        strong.textContent = part.slice(2, -2);
+        node.append(strong);
+      } else if (part) {
+        node.append(document.createTextNode(part));
+      }
+    }
+  }
+
+  function renderVersion() {
+    el('version').textContent = RELEASE + ' · ' + t('beta');
+  }
+
+  function updateFeedbackLink(code) {
+    const fb = el('feedback');
+    if (fb) {
+      const params = new URLSearchParams({
+        app: 'exif-stripper',
+        v: typeof RELEASE === 'string' ? RELEASE : 'v001',
+        lang: code
+      });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+    const more = el('moreApps');
+    if (more) {
+      more.setAttribute('aria-label', t('moreAppsAria'));
+    }
+  }
+
+  function translate() {
+    const code = currentLang();
+    const dict = messages[code] || messages.en;
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    document.title = dict.appName;
+    el('appTitle').textContent = dict.appName;
+    renderVersion();
+    languageSelect.options[0].textContent = dict.auto;
+    languageSelect.value = langChoice || 'auto';
+    el('language').setAttribute('aria-label', dict.language);
+    el('help').setAttribute('aria-label', dict.help);
+    el('close').setAttribute('aria-label', dict.close);
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const k = node.dataset.text;
+      if (dict[k]) node.textContent = dict[k];
+    }
+    for (const node of document.querySelectorAll('[data-rich]')) {
+      const k = node.dataset.rich;
+      renderRichText(node, dict[k] || messages.en[k] || '');
+    }
+    updateFeedbackLink(code);
+    renderUI();
+  }
+
+  languageSelect.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) {
+    languageSelect.add(new Option(text.name, code));
+  }
+  languageSelect.onchange = () => {
+    langChoice = matchLanguage(languageSelect.value);
+    try {
+      if (langChoice) localStorage.setItem('archive:exif-stripper:v001:' + LANG_KEY, langChoice);
+      else localStorage.removeItem('archive:exif-stripper:v001:' + LANG_KEY);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      try {
+        const url = new URL(location.href);
+        url.searchParams.delete('lang');
+        history.replaceState(null, '', url);
+      } catch {}
+    }
+    translate();
+  };
+  window.addEventListener('languagechange', () => {
+    if (!langChoice) translate();
+  });
+
+  // Preferences inside Help
+  const keepIccEl = el('keepIcc');
+  const suffixSelectEl = el('suffixSelect');
+  keepIccEl.checked = prefs.keepIcc;
+  suffixSelectEl.value = prefs.suffix;
+
+  keepIccEl.onchange = () => {
+    prefs.keepIcc = keepIccEl.checked;
+    savePrefs();
+    // Re-strip any already cleaned photos so preview & downloads match the new preference.
+    for (const item of items) {
+      if (item.status === 'clean' && item.info.supported) {
+        applyStripToItem(item);
+      }
+    }
+    renderUI();
+  };
+  suffixSelectEl.onchange = () => {
+    prefs.suffix = suffixSelectEl.value === 'keep' ? 'keep' : 'clean';
+    savePrefs();
+  };
+
+  // Share tool button (R053: inside Help top, zero private photo info).
+  el('shareBtn').onclick = async () => {
+    const shareUrl = location.protocol.startsWith('http')
+      ? location.origin + location.pathname
+      : 'https://peterkuo.github.io/exif-stripper/';
+    const summary = t('shareText');
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: t('appName'), text: summary, url: shareUrl });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const payload = summary + '\n' + shareUrl;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(payload);
+        showToast(t('shareCopied'));
+        return;
+      }
+    } catch {}
+    // Fallback copy via temporary textarea
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = payload;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.append(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(t('shareCopied'));
+    } catch {
+      showToast(shareUrl, 3500);
+    }
+  };
+
+  el('help').onclick = () => {
+    if (!helpDialog.open) helpDialog.showModal();
+  };
+
+  // Keyboard shortcuts: '?' opens Help, 'Escape' closes Help naturally via <dialog>.
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    const tag = event.target?.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (event.key === '?' && !helpDialog.open) {
+      event.preventDefault();
+      helpDialog.showModal();
+    }
+  });
+
+  // Procedural minimalist sample JPEG (coastal dawn horizon, Muji calm colors) + genuine EXIF/GPS/XMP/ICC/COM metadata.
+  function dataUrlToBytes(dataUrl) {
+    const comma = dataUrl.indexOf(',');
+    const bin = atob(dataUrl.slice(comma + 1));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  // Tiny valid fallback 1x1 JPEG if canvas encoding is unavailable
+  const FALLBACK_JPEG = new Uint8Array([
+    0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x01,0x00,0x00,0x01,0x00,0x01,0x00,0x00,
+    0xff,0xdb,0x00,0x43,0x00,0x08,0x06,0x06,0x07,0x06,0x05,0x08,0x07,0x07,0x07,0x09,0x09,0x08,0x0a,0x0c,
+    0x14,0x0d,0x0c,0x0b,0x0b,0x0c,0x19,0x12,0x13,0x0f,0x14,0x1d,0x1a,0x1f,0x1e,0x1d,0x1a,0x1c,0x1c,0x20,
+    0x24,0x2e,0x27,0x20,0x22,0x2c,0x23,0x1c,0x1c,0x28,0x37,0x29,0x2c,0x30,0x31,0x34,0x34,0x34,0x1f,0x27,
+    0x39,0x3d,0x38,0x32,0x3c,0x2e,0x33,0x34,0x32,0xff,0xc0,0x00,0x0b,0x08,0x00,0x01,0x00,0x01,0x01,0x01,
+    0x11,0x00,0xff,0xc4,0x00,0x1f,0x00,0x00,0x01,0x05,0x01,0x01,0x01,0x01,0x01,0x01,0x00,0x00,0x00,0x00,
+    0x00,0x00,0x00,0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0a,0x0b,0xff,0xc4,0x00,0xb5,0x10,
+    0x00,0x02,0x01,0x03,0x03,0x02,0x04,0x03,0x05,0x05,0x04,0x04,0x00,0x00,0x01,0x7d,0x01,0x02,0x03,0x00,
+    0x04,0x11,0x05,0x12,0x21,0x31,0x41,0x06,0x13,0x51,0x61,0x07,0x22,0x71,0x14,0x32,0x81,0x91,0xa1,0x08,
+    0x23,0x42,0xb1,0xc1,0x15,0x52,0xd1,0xf0,0x24,0x33,0x62,0x72,0x82,0x09,0x0a,0x16,0x17,0x18,0x19,0x1a,
+    0x25,0x26,0x27,0x28,0x29,0x2a,0x34,0x35,0x36,0x37,0x38,0x39,0x3a,0x43,0x44,0x45,0x46,0x47,0x48,0x49,
+    0x4a,0x53,0x54,0x55,0x56,0x57,0x58,0x59,0x5a,0x63,0x64,0x65,0x66,0x67,0x68,0x69,0x6a,0x73,0x74,0x75,
+    0x76,0x77,0x78,0x79,0x7a,0x83,0x84,0x85,0x86,0x87,0x88,0x89,0x8a,0x92,0x93,0x94,0x95,0x96,0x97,0x98,
+    0x99,0x9a,0xa2,0xa3,0xa4,0xa5,0xa6,0xa7,0xa8,0xa9,0xaa,0xb2,0xb3,0xb4,0xb5,0xb6,0xb7,0xb8,0xb9,0xba,
+    0xc2,0xc3,0xc4,0xc5,0xc6,0xc7,0xc8,0xc9,0xca,0xd2,0xd3,0xd4,0xd5,0xd6,0xd7,0xd8,0xd9,0xda,0xe1,0xe2,
+    0xe3,0xe4,0xe5,0xe6,0xe7,0xe8,0xe9,0xea,0xf1,0xf2,0xf3,0xf4,0xf5,0xf6,0xf7,0xf8,0xf9,0xfa,0xff,0xda,
+    0x00,0x08,0x01,0x01,0x00,0x00,0x3f,0x00,0xfb,0xd5,0x00,0x00,0x00,0x1f,0xff,0xd9
+  ]);
+
+  function generateSampleJpegBytes() {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 480;
+      c.height = 320;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        const sky = ctx.createLinearGradient(0, 0, 0, 210);
+        sky.addColorStop(0, '#c8d6cf');
+        sky.addColorStop(0.55, '#e9e5d7');
+        sky.addColorStop(1, '#f3dfd0');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, 480, 320);
+
+        // Soft morning sun
+        ctx.beginPath();
+        ctx.arc(340, 118, 34, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff9ee';
+        ctx.fill();
+
+        // Distant ridge
+        ctx.beginPath();
+        ctx.moveTo(0, 205);
+        ctx.quadraticCurveTo(110, 132, 220, 185);
+        ctx.quadraticCurveTo(335, 138, 480, 198);
+        ctx.lineTo(480, 320);
+        ctx.lineTo(0, 320);
+        ctx.closePath();
+        ctx.fillStyle = '#8fa397';
+        ctx.fill();
+
+        // Foreground ridge
+        ctx.beginPath();
+        ctx.moveTo(0, 244);
+        ctx.quadraticCurveTo(160, 188, 310, 232);
+        ctx.quadraticCurveTo(400, 206, 480, 240);
+        ctx.lineTo(480, 320);
+        ctx.lineTo(0, 320);
+        ctx.closePath();
+        ctx.fillStyle = '#4f6b5c';
+        ctx.fill();
+
+        // Calm sea/mist base
+        ctx.fillStyle = '#345747';
+        ctx.fillRect(0, 272, 480, 48);
+
+        const url = c.toDataURL('image/jpeg', 0.9);
+        if (url && url.startsWith('data:image/jpeg;base64,')) {
+          return ExifEngine.injectSampleMetadata(dataUrlToBytes(url));
+        }
+      }
+    } catch {}
+    return ExifEngine.injectSampleMetadata(FALLBACK_JPEG);
+  }
+
+  function mimeForFormat(fmt) {
+    if (fmt === 'JPEG') return 'image/jpeg';
+    if (fmt === 'PNG') return 'image/png';
+    if (fmt === 'WEBP') return 'image/webp';
+    return 'application/octet-stream';
+  }
+
+  function createItemRecord(name, bytes, isSample = false) {
+    const info = ExifEngine.inspectImage(bytes);
+    const mime = mimeForFormat(info.format);
+    const thumbUrl = info.supported
+      ? URL.createObjectURL(new Blob([bytes], { type: mime }))
+      : '';
+    return {
+      id: nextItemId++,
+      name,
+      mime,
+      isSample,
+      originalBytes: bytes,
+      cleanBytes: null,
+      info,
+      cleanInfo: null,
+      status: !info.supported ? 'unsupported' : (info.tags.length > 0 || info.blocks.length > 0 ? 'dirty' : 'clean'),
+      thumbUrl
+    };
+  }
+
+  function loadSample(announce = false) {
+    const bytes = generateSampleJpegBytes();
+    const record = createItemRecord('morning-ridge-sample.jpg', bytes, true);
+    items = [record, ...items.filter(i => !i.isSample)];
+    selectedId = record.id;
+    renderUI();
+    if (announce) showToast(t('sampleLoaded'));
+  }
+
+  function revokeItem(item) {
+    if (item?.thumbUrl) {
+      try { URL.revokeObjectURL(item.thumbUrl); } catch {}
+      item.thumbUrl = '';
+    }
+  }
+
+  function applyStripToItem(item) {
+    if (!item.info.supported) return false;
+    const stripped = ExifEngine.stripImage(item.originalBytes, { keepIcc: prefs.keepIcc });
+    const rechecked = ExifEngine.inspectImage(stripped);
+    item.cleanBytes = stripped;
+    item.cleanInfo = rechecked;
+    item.status = 'clean';
+    return true;
+  }
+
+  function outputFilename(item) {
+    if (prefs.suffix === 'keep') return item.name;
+    const dot = item.name.lastIndexOf('.');
+    if (dot > 0) return item.name.slice(0, dot) + '-clean' + item.name.slice(dot);
+    return item.name + '-clean';
+  }
+
+  function triggerDownload(bytes, filename, mime) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 10000);
+  }
+
+  async function ingestFiles(fileList) {
+    const incoming = [...(fileList || [])].filter(Boolean);
+    if (!incoming.length) return;
+
+    // Replace built-in sample when the user brings their own photos
+    const hadOnlySample = items.length === 1 && items[0].isSample;
+    const added = [];
+    let skipped = 0;
+
+    for (const file of incoming) {
+      try {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const rec = createItemRecord(file.name || 'photo.jpg', bytes, false);
+        if (!rec.info.supported) skipped++;
+        added.push(rec);
+      } catch {
+        skipped++;
+      }
+    }
+
+    if (added.length) {
+      if (hadOnlySample) {
+        for (const old of items) revokeItem(old);
+        items = added;
+      } else {
+        items = [...items, ...added];
+      }
+      selectedId = added[0].id;
+      renderUI();
+      if (skipped > 0) showToast(t('addedToast', { n: added.length }) + ' · ' + t('unsupportedToast', { n: skipped }), 2800);
+      else showToast(t('addedToast', { n: added.length }));
+    } else if (skipped > 0) {
+      showToast(t('unsupportedToast', { n: skipped }), 2600);
+    }
+  }
+
+  // Primary workbench button (Strip -> Download single or ZIP)
+  function updatePrimaryButton() {
+    const btn = el('primaryBtn');
+    const clearBtn = el('clearBtn');
+    clearBtn.disabled = items.length === 0;
+
+    const supported = items.filter(i => i.info.supported);
+    const dirty = supported.filter(i => i.status === 'dirty');
+    const clean = supported.filter(i => i.status === 'clean');
+
+    if (dirty.length > 0) {
+      primaryMode = 'strip';
+      btn.disabled = false;
+      btn.textContent = supported.length === 1 ? t('stripOne') : t('stripAll');
+    } else if (clean.length === 1) {
+      primaryMode = 'download';
+      btn.disabled = false;
+      btn.textContent = t('downloadClean');
+    } else if (clean.length > 1) {
+      primaryMode = 'download-zip';
+      btn.disabled = false;
+      btn.textContent = t('downloadZip');
+    } else {
+      primaryMode = 'strip';
+      btn.disabled = true;
+      btn.textContent = t('stripAll');
+    }
+  }
+
+  el('primaryBtn').onclick = () => {
+    if (primaryMode === 'strip') {
+      let count = 0;
+      for (const item of items) {
+        if (item.info.supported && item.status === 'dirty') {
+          if (applyStripToItem(item)) count++;
+        }
+      }
+      renderUI();
+      if (count > 0) showToast(t('strippedToast', { n: count }));
+    } else if (primaryMode === 'download') {
+      const target = items.find(i => i.info.supported && i.status === 'clean');
+      if (!target) return;
+      const bytes = target.cleanBytes || target.originalBytes;
+      triggerDownload(bytes, outputFilename(target), target.mime);
+      showToast(t('downloadedToast'));
+    } else if (primaryMode === 'download-zip') {
+      const targets = items.filter(i => i.info.supported && i.status === 'clean');
+      if (!targets.length) return;
+      const entries = targets.map(item => ({
+        name: outputFilename(item),
+        bytes: item.cleanBytes || item.originalBytes
+      }));
+      const zipBytes = ExifEngine.createZip(entries);
+      triggerDownload(zipBytes, 'cleaned-photos.zip', 'application/zip');
+      showToast(t('zipToast', { n: targets.length }));
+    }
+  };
+
+  // Safe destructive clear with 5-second Undo (R099)
+  el('clearBtn').onclick = () => {
+    if (!items.length) return;
+    const backup = items;
+    const prevSelected = selectedId;
+    items = [];
+    selectedId = null;
+    renderUI();
+    showToast(t('clearedToast'), MAX_UNDO_MS, () => {
+      items = backup;
+      selectedId = prevSelected;
+      renderUI();
+    });
+  };
+
+  el('sampleBtn').onclick = () => loadSample(true);
+  el('emptySampleBtn').onclick = () => loadSample(true);
+
+  el('singleStripBtn').onclick = () => {
+    const item = items.find(i => i.id === selectedId);
+    if (!item || !item.info.supported) return;
+    applyStripToItem(item);
+    renderUI();
+    showToast(t('strippedToast', { n: 1 }));
+  };
+
+  el('singleDownloadBtn').onclick = () => {
+    const item = items.find(i => i.id === selectedId);
+    if (!item || !item.info.supported) return;
+    const bytes = item.cleanBytes || item.originalBytes;
+    triggerDownload(bytes, outputFilename(item), item.mime);
+    showToast(t('downloadedToast'));
+  };
+
+  el('singleRemoveBtn').onclick = () => {
+    const idx = items.findIndex(i => i.id === selectedId);
+    if (idx === -1) return;
+    const removed = items[idx];
+    items.splice(idx, 1);
+    selectedId = items[Math.min(idx, items.length - 1)]?.id ?? null;
+    renderUI();
+    showToast(t('removeItem') + ': ' + removed.name, MAX_UNDO_MS, () => {
+      items.splice(Math.min(idx, items.length), 0, removed);
+      selectedId = removed.id;
+      renderUI();
+    });
+  };
+
+  // File drop zone & paste support
+  const dropZone = el('dropZone');
+  const fileInput = el('fileInput');
+  el('browseBtn').onclick = e => {
+    e.stopPropagation();
+    fileInput.value = '';
+    fileInput.click();
+  };
+  dropZone.onclick = () => {
+    fileInput.value = '';
+    fileInput.click();
+  };
+  dropZone.onkeydown = e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInput.value = '';
+      fileInput.click();
+    }
+  };
+  fileInput.onchange = () => ingestFiles(fileInput.files);
+
+  ['dragenter', 'dragover'].forEach(ev => {
+    dropZone.addEventListener(ev, e => {
+      e.preventDefault();
+      dropZone.classList.add('drag-over');
+    });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    dropZone.addEventListener(ev, e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+    });
+  });
+  dropZone.addEventListener('drop', e => {
+    if (e.dataTransfer?.files?.length) ingestFiles(e.dataTransfer.files);
+  });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => {
+    e.preventDefault();
+    if (e.dataTransfer?.files?.length) ingestFiles(e.dataTransfer.files);
+  });
+  window.addEventListener('paste', e => {
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.length) ingestFiles(files);
+  });
+
+  function badgeFor(item) {
+    if (item.status === 'unsupported') return { cls: 'badge badge-unsupported', text: t('statusUnsupported') };
+    if (item.status === 'clean') return { cls: 'badge badge-clean', text: t('statusClean') };
+    if (item.info.hasGps) return { cls: 'badge badge-gps', text: t('statusGps') };
+    return { cls: 'badge badge-dirty', text: t('statusDirty') };
+  }
+
+  function renderSummary() {
+    const summaryText = el('summaryText');
+    const summaryBadge = el('summaryBadge');
+    const supported = items.filter(i => i.info.supported);
+    if (!items.length) {
+      summaryText.textContent = t('summaryEmpty');
+      summaryBadge.hidden = true;
+      return;
+    }
+    const dirty = supported.filter(i => i.status === 'dirty');
+    if (dirty.length > 0) {
+      const totalTags = dirty.reduce((acc, i) => acc + i.info.tags.length, 0);
+      const anyGps = dirty.some(i => i.info.hasGps);
+      summaryText.textContent = t('summaryReady', { n: items.length, t: totalTags });
+      summaryBadge.hidden = !anyGps;
+      summaryBadge.textContent = t('summaryGps');
+    } else if (supported.length > 0) {
+      summaryText.textContent = t('summaryClean', { n: supported.length });
+      summaryBadge.hidden = true;
+    } else {
+      summaryText.textContent = t('statusUnsupported');
+      summaryBadge.hidden = true;
+    }
+  }
+
+  function renderQueue() {
+    const list = el('queueList');
+    list.replaceChildren();
+    for (const item of items) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'queue-item';
+      btn.setAttribute('aria-current', item.id === selectedId ? 'true' : 'false');
+      btn.onclick = () => {
+        selectedId = item.id;
+        renderUI();
+      };
+
+      const img = document.createElement('img');
+      img.className = 'queue-thumb';
+      img.alt = '';
+      if (item.thumbUrl) img.setAttribute('src', item.thumbUrl);
+
+      const info = document.createElement('div');
+      info.className = 'queue-info';
+      const name = document.createElement('span');
+      name.className = 'queue-name';
+      name.textContent = item.name;
+      const sub = document.createElement('span');
+      sub.className = 'queue-sub';
+      const sizeStr = item.cleanBytes ? formatBytes(item.cleanBytes.length) : formatBytes(item.originalBytes.length);
+      sub.textContent = `${item.info.format} · ${sizeStr}`;
+      info.append(name, sub);
+
+      const b = badgeFor(item);
+      const badge = document.createElement('span');
+      badge.className = b.cls;
+      badge.textContent = b.text;
+
+      btn.append(img, info, badge);
+      li.append(btn);
+      list.append(li);
+    }
+  }
+
+  function renderInspector() {
+    const empty = el('emptyState');
+    const card = el('detailCard');
+    const item = items.find(i => i.id === selectedId) || items[0];
+    if (!item) {
+      empty.hidden = false;
+      card.hidden = true;
+      return;
+    }
+    selectedId = item.id;
+    empty.hidden = true;
+    card.hidden = false;
+
+    const preview = el('previewImg');
+    if (item.thumbUrl) {
+      preview.setAttribute('src', item.thumbUrl);
+      preview.hidden = false;
+    } else {
+      preview.removeAttribute('src');
+      preview.hidden = true;
+    }
+
+    el('detailName').textContent = item.name;
+    el('detailSampleBadge').hidden = !item.isSample;
+    const b = badgeFor(item);
+    const statusBadge = el('detailStatusBadge');
+    statusBadge.className = b.cls;
+    statusBadge.textContent = b.text;
+
+    const dims = item.info.width && item.info.height ? ` · ${item.info.width}×${item.info.height}` : '';
+    el('detailSpecs').textContent = `${item.info.format}${dims} · ${formatBytes(item.originalBytes.length)}`;
+
+    const deltaEl = el('detailDelta');
+    if (item.cleanBytes) {
+      const removed = Math.max(0, item.originalBytes.length - item.cleanBytes.length);
+      deltaEl.textContent = t('savedBytes', {
+        before: formatBytes(item.originalBytes.length),
+        after: formatBytes(item.cleanBytes.length),
+        delta: formatBytes(removed)
+      });
+      deltaEl.hidden = false;
+    } else {
+      deltaEl.hidden = true;
+    }
+
+    el('singleStripBtn').hidden = !(item.info.supported && item.status === 'dirty');
+    el('singleDownloadBtn').hidden = !(item.info.supported && item.status === 'clean');
+
+    const warnEl = el('detailWarning');
+    if (item.info.supported && item.info.orientation >= 2 && item.info.orientation <= 8) {
+      warnEl.textContent = t('orientationWarn', { o: item.info.orientation });
+      warnEl.hidden = false;
+    } else {
+      warnEl.hidden = true;
+    }
+
+    const okEl = el('detailVerified');
+    if (item.cleanInfo) {
+      const remaining = item.cleanInfo.tags.length;
+      okEl.textContent = remaining === 0
+        ? t('verifiedClean')
+        : `${t('statusClean')} · ${remaining} tag(s) kept (ICC)`;
+      okEl.hidden = false;
+    } else {
+      okEl.hidden = true;
+    }
+
+    const errEl = el('detailError');
+    if (!item.info.supported) {
+      errEl.textContent = t('unsupportedHint');
+      errEl.hidden = false;
+    } else {
+      errEl.hidden = true;
+    }
+
+    // Metadata categories (always rendered with textContent — zero XSS risk!)
+    const container = el('tagsContainer');
+    container.replaceChildren();
+    const activeInfo = item.cleanInfo || item.info;
+    if (!item.info.supported) return;
+
+    if (!activeInfo.tags.length) {
+      const p = document.createElement('div');
+      p.className = 'clean-placeholder';
+      p.textContent = t('noTags');
+      container.append(p);
+      return;
+    }
+
+    const groups = [
+      { key: 'gps', title: t('catGps'), isGps: true },
+      { key: 'camera', title: t('catCamera'), isGps: false },
+      { key: 'date', title: t('catDate'), isGps: false },
+      { key: 'other', title: t('catOther'), isGps: false }
+    ];
+
+    for (const g of groups) {
+      const rows = activeInfo.tags.filter(tag => tag.category === g.key);
+      if (!rows.length) continue;
+
+      const box = document.createElement('div');
+      box.className = g.isGps ? 'tag-group is-gps' : 'tag-group';
+
+      const heading = document.createElement('h3');
+      heading.className = 'tag-group-title';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = g.title;
+      const countSpan = document.createElement('span');
+      countSpan.className = 'tag-count';
+      countSpan.textContent = String(rows.length);
+      heading.append(titleSpan, countSpan);
+
+      const table = document.createElement('table');
+      table.className = 'tag-table';
+      const tbody = document.createElement('tbody');
+      for (const row of rows) {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = row.key;
+        const td = document.createElement('td');
+        td.textContent = row.value;
+        tr.append(th, td);
+        tbody.append(tr);
+      }
+      table.append(tbody);
+      box.append(heading, table);
+      container.append(box);
+    }
+  }
+
+  function renderUI() {
+    updatePrimaryButton();
+    renderSummary();
+    renderQueue();
+    renderInspector();
+  }
+
+  // Boot: translate UI, then load the built-in interactive sample immediately!
+  translate();
+  loadSample(false);
+})();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'exif-stripper-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
